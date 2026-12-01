@@ -1,3 +1,5 @@
+<img src="docs/branding/norrath_banner.png" alt="Champions of Norrath, native PC port by The Bozos" width="100%">
+
 <div align="center">
 
 # ChampionsOfNorrath_Recomp
