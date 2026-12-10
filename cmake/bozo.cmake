@@ -151,7 +151,7 @@ target_compile_definitions(con-headless PRIVATE BOZO_RUN_DEFAULT_ELF="${CON_ELF}
 
 
 if(CON_WINDOW)
-    add_executable(con bozo/con_window.cpp)
+    add_executable(con bozo/con_window.cpp bozo/con_cheats_tab.cpp)
     target_link_libraries(con PRIVATE con_runtime con_textures con_water con_generated con_iop bozo_host bozo_app)
     target_compile_definitions(con PRIVATE BOZO_RUN_DEFAULT_ELF="${CON_ELF}")
 endif()

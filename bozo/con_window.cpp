@@ -5,6 +5,7 @@
 //       [--render-scale s] [--capture-dir dir] [--capture-frames n,n,...] [--quit-after n] [--pad-script [n=]file]...
 //       [--print] [--no-sound] [--audio-latency ms] [--audio-stats] [--wav file]
 #include "con_audio.h"
+#include "con_cheats_tab.h"
 #include "con_functions.h"
 #include "con_world.h"
 
@@ -155,6 +156,7 @@ int main(int argc, char **argv)
     const bozo::port::Port *port = bozo::port::port();
     bozo::port::Registry registry;
     port->install(registry);
+    con::cheats::installTab();
     const std::vector<uint32_t> missing = bozo::port::undeclared(registry, con_external_table, con_external_count);
     if (!missing.empty())
     {
