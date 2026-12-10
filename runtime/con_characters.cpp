@@ -297,6 +297,7 @@ namespace con::characters
             Lights lights;
             uint32_t options = 0;
             bool background = false;
+            bool halo = true;
         };
 
         std::unordered_map<uint32_t, Parent> g_parents;
@@ -345,6 +346,19 @@ namespace con::characters
         parent.lights = con::lights::forCharacter(rdram, getRegU32(ctx, 28),
                                  {guest<float>(rdram, stack), guest<float>(rdram, stack + 4), guest<float>(rdram, stack + 8)});
         emit(rdram, getRegU32(ctx, 28), parent, vif, tex, getRegU64(ctx, 21), parent.joints, parent.matrix, parent.lights);
+    }
+
+    void drawEffect(const uint8_t *rdram, const R5900Context *ctx)
+    {
+        Parent effect;
+        effect.halo = false;
+        effect.joints = readPose(rdram, getRegU32(ctx, 21));
+        std::memcpy(effect.matrix.data(), rdram + (getRegU32(ctx, 29) & kRamMask), sizeof(effect.matrix));
+        for (const uint32_t i : {2u, 6u, 10u, 14u})
+            effect.matrix[i] *= kCharacterDepth;
+        effect.lights = con::lights::ambientOnly(rdram, getRegU32(ctx, 28));
+        emit(rdram, getRegU32(ctx, 28), effect, getRegU32(ctx, 20), getRegU32(ctx, 30), getRegU64(ctx, 22), effect.joints, effect.matrix,
+             effect.lights);
     }
 
     // A part worn or held by the model drawn last with that parent: worn parts (attach slot -1) take the parent's joints,
@@ -482,7 +496,7 @@ namespace con::characters
         Draw halo;
         const uint32_t haloDef = guest<uint32_t>(rdram, gp + uint32_t(kHaloDef));
         const int32_t haloLayers = int32_t(guest<uint32_t>(rdram, gp + uint32_t(kHaloLayers)));
-        if ((guest<uint16_t>(rdram, vif + 0x10) & kShellModel) && haloDef && haloLayers > 0) {
+        if (style.halo && (guest<uint16_t>(rdram, vif + 0x10) & kShellModel) && haloDef && haloLayers > 0) {
             halo.texture = texture;
             halo.material = painted->material;
             halo.material.blend = bozo::render::Material::Blend::Additive;

@@ -19,6 +19,8 @@ namespace con::lights
 
     // lightSetupForCharacter: the two nearest point lights of the light grid, the fill, the sun, the ambient.
     Lights forCharacter(const uint8_t *rdram, uint32_t gp, const Vec3 &at);
+    // lightSetupAmbientOnly: the ambient alone.
+    Lights ambientOnly(const uint8_t *rdram, uint32_t gp);
     // drawWorldObject's set for a placed model, by its chunk's lighting word: 1 the character set, 2 the sun as ambient,
     // 8 a fixed ambient, otherwise the ambient, the fill and the sun.
     Lights forScenery(const uint8_t *rdram, uint32_t gp, const Vec3 &at, uint32_t word);

@@ -89,6 +89,13 @@ namespace con::lights
         return lights;
     }
 
+    Lights ambientOnly(const uint8_t *rdram, uint32_t gp)
+    {
+        Lights lights;
+        lights.ambient = colourAt(rdram, gp + uint32_t(kAmbientColour));
+        return lights;
+    }
+
     Lights forScenery(const uint8_t *rdram, uint32_t gp, const Vec3 &at, uint32_t word)
     {
         if (word & 1)
