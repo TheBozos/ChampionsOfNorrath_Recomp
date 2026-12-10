@@ -21,7 +21,7 @@ import make_release
 import con_build
 
 REQUIRED = (
-    'SC3 Launcher.exe', 'README.txt', 'CHANGELOG.md', 'recomplauncher.json', 'LICENSES/SoulCaliburIII_Recomp/LICENSE',
+    'CoN Launcher.exe', 'README.txt', 'CHANGELOG.md', 'recomplauncher.json', 'LICENSES/ChampionsOfNorrath_Recomp/LICENSE',
     'LICENSES/BozoEngine/LICENSE', 'source/release.ini', 'kit/kit_manifest.json',
     'kit/python/python.exe', 'source/scripts/con_build.py', 'source/BozoEngine/CMakeLists.txt',
     'kit/deps/sdl3-src/CMakeLists.txt', 'kit/deps/imgui-src/imgui.cpp',
@@ -32,7 +32,7 @@ ENGINE = Path(os.environ.get('BOZO_ENGINE_DIR') or ROOT / 'BozoEngine')
 def release_zip(path, extra=()):
     with zipfile.ZipFile(path, 'w') as archive:
         for name in REQUIRED:
-            archive.writestr('SoulCaliburIII_Recomp/' + name, b'fixture')
+            archive.writestr('ChampionsOfNorrath_Recomp/' + name, b'fixture')
         for name, data in extra:
             archive.writestr(name, data)
 
@@ -46,7 +46,7 @@ class BuildTests(unittest.TestCase):
                              '\nBOZO_ENGINE_DIR:PATH=engine\nHAVE_XINPUT_H:INTERNAL=\n', encoding='utf-8')
             (root / 'CMakeFiles').mkdir()
             (root / 'CMakeFiles/old-check').write_bytes(b'failed check')
-            stamp = root / '.sc3-toolchain-key'
+            stamp = root / '.con-toolchain-key'
             stamp.write_text('before', encoding='utf-8')
             build = con_build.Build.__new__(con_build.Build)
             build.cmake_build = folder
@@ -66,18 +66,17 @@ class BuildTests(unittest.TestCase):
             build.run = configure
             build.step_configure()
             self.assertEqual(stamp.read_text(encoding='utf-8').strip(), 'after')
-            self.assertIn('-DSC3_WINDOW=ON', commands[0])
-            self.assertIn('-DSC3_GUI_SUBSYSTEM=ON', commands[0])
+            self.assertIn('-DCON_WINDOW=ON', commands[0])
+            self.assertIn('-DCON_GUI_SUBSYSTEM=ON', commands[0])
             self.assertIn('-DBOZO_FFMPEG_ROOT=' + folder.replace('\\', '/'), commands[0])
 
     def test_extract_takes_only_what_the_build_reads(self):
         build = con_build.Build.__new__(con_build.Build)
-        build.state, build.disc_dir = {'boot': 'SLUS_212.16'}, ''
-        wanted = [n for n in ('SLUS_212.16', 'SCES_533.12', 'SCKA_200.59', 'ROOT.OLK', 'IRX/CRI_ADXI.IRX', 'IRX/NUSOUND.IRX',
-                              'IRX/SDRDRV.IRX', 'IRX\\SDRDRV.IRX', 'MOVIE.AFS', 'BGM.AFS', 'IRX/LIBSD.IRX', 'SYSTEM.CNF')
+        build.state, build.disc_dir = {'boot': 'SLUS_205.65'}, ''
+        wanted = [n for n in ('SLUS_205.65', 'SLES_123.45', 'BG/0MOD/LIBSD.IRX', 'BG/0MOD/SDRDRV.IRX', 'BG\\0MOD\\HELLO.IRX',
+                              'BG/0MOD/MCMAN.IRX', 'LIBSD.IRX', 'BG/KELETHIN.GOB', 'SYSTEM.CNF')
                   if build.wanted(n)]
-        self.assertEqual(wanted, ['SLUS_212.16', 'ROOT.OLK', 'IRX/CRI_ADXI.IRX', 'IRX/NUSOUND.IRX', 'IRX/SDRDRV.IRX',
-                                  'IRX\\SDRDRV.IRX'])
+        self.assertEqual(wanted, ['SLUS_205.65', 'BG/0MOD/LIBSD.IRX', 'BG/0MOD/SDRDRV.IRX', 'BG\\0MOD\\HELLO.IRX'])
 
     def test_source_cleanup_cannot_escape_the_installation(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -129,24 +128,24 @@ class BuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder) / 'source'
             external = Path(folder) / 'external'
-            (root / 'bozo/port').mkdir(parents=True)
+            (root / 'runtime').mkdir(parents=True)
             external.mkdir()
             now = con_build.time.time() + 60
             future, past = now + 12 * 3600, now - 3600
-            for path, when in ((root / 'CMakeLists.txt', future), (root / 'bozo/port/a.cpp', future),
-                               (root / 'bozo/port/b.cpp', past), (external / 'keep.txt', future)):
+            for path, when in ((root / 'CMakeLists.txt', future), (root / 'runtime/a.cpp', future),
+                               (root / 'runtime/b.cpp', past), (external / 'keep.txt', future)):
                 path.write_bytes(b'x')
                 os.utime(path, (when, when))
-            os.utime(root / 'bozo', (future, future))
+            os.utime(root / 'runtime', (future, future))
             if sys.platform == 'win32':
                 import _winapi
                 _winapi.CreateJunction(str(external), str(root / 'linked'))
             else:
                 (root / 'linked').symlink_to(external, target_is_directory=True)
-            self.assertEqual(con_build.clamp_future_mtimes([str(root), str(root / 'bozo')], now), 3)
-            for name in ('CMakeLists.txt', 'bozo/port/a.cpp', 'bozo'):
+            self.assertEqual(con_build.clamp_future_mtimes([str(root), str(root / 'runtime')], now), 3)
+            for name in ('CMakeLists.txt', 'runtime/a.cpp', 'runtime'):
                 self.assertEqual(os.stat(root / name).st_mtime, now)
-            self.assertEqual(os.stat(root / 'bozo/port/b.cpp').st_mtime, past)
+            self.assertEqual(os.stat(root / 'runtime/b.cpp').st_mtime, past)
             self.assertEqual(os.stat(external / 'keep.txt').st_mtime, future)
             stamp = con_build.tree_stamp(str(root), con_build.SOURCE_EXTS)
             self.assertEqual(con_build.clamp_future_mtimes([str(root)], now), 0)
@@ -176,7 +175,7 @@ class BuildTests(unittest.TestCase):
     def test_update_over_a_newer_build_dates_changed_files_now_and_restores_the_others(self):
         built, commit, now = 1_800_000_000 * 10**9, 1_799_990_000 * 10**9, 1_800_100_000 * 10**9
         with tempfile.TemporaryDirectory() as folder:
-            root = self.release_source(folder, {'bozo/port/same.cpp': b'same', 'bozo/port/fixed.cpp': b'old',
+            root = self.release_source(folder, {'runtime/same.cpp': b'same', 'runtime/fixed.cpp': b'old',
                                                 'BozoEngine/.release': b'0.1.0', 'BozoEngine/runtime/gs.cpp': b'old'})
             kit = Path(folder) / 'kit'
             (kit / 'deps/sdl3-src').mkdir(parents=True)
@@ -188,18 +187,18 @@ class BuildTests(unittest.TestCase):
             out = Path(folder) / 'work'
             out.mkdir()
             self.settle(root, out, built, str(kit))
-            for name, data in (('bozo/port/fixed.cpp', b'new'), ('bozo/port/added.cpp', b'added'),
+            for name, data in (('runtime/fixed.cpp', b'new'), ('runtime/added.cpp', b'added'),
                                ('BozoEngine/.release', b'0.1.1'), ('BozoEngine/runtime/gs.cpp', b'new')):
                 (root / name).write_bytes(data)
             with open(root / 'release_files.txt', 'a', encoding='utf-8') as f:
-                f.write('bozo/port/added.cpp\n')
+                f.write('runtime/added.cpp\n')
             (kit / 'deps/sdl3-src/SDL.c').write_bytes(b'new')
             self.date(root, commit)
             self.date(kit, commit)
             self.settle(root, out, now, str(kit))
-            for p in (root / 'bozo/port/same.cpp', kit / 'deps/imgui-src/imgui.cpp'):
+            for p in (root / 'runtime/same.cpp', kit / 'deps/imgui-src/imgui.cpp'):
                 self.assertEqual(p.stat().st_mtime_ns, built - 10**12)
-            for name in ('bozo/port/fixed.cpp', 'bozo/port/added.cpp', 'BozoEngine/.release', 'BozoEngine/runtime/gs.cpp'):
+            for name in ('runtime/fixed.cpp', 'runtime/added.cpp', 'BozoEngine/.release', 'BozoEngine/runtime/gs.cpp'):
                 self.assertEqual((root / name).stat().st_mtime_ns, now)
             self.assertEqual((kit / 'deps/sdl3-src/SDL.c').stat().st_mtime_ns, now)
             record = json.loads((out / con_build.SOURCE_TIMES).read_text(encoding='utf-8'))
@@ -207,8 +206,8 @@ class BuildTests(unittest.TestCase):
             self.assertIn('deps/sdl3-src/SDL.c', record)
             self.settle(root, out, now + 10**9, str(kit))
             self.assertEqual(json.loads((out / con_build.SOURCE_TIMES).read_text(encoding='utf-8')), record)
-            self.assertEqual((root / 'bozo/port/same.cpp').stat().st_mtime_ns, built - 10**12)
-            self.assertEqual((root / 'bozo/port/fixed.cpp').stat().st_mtime_ns, now)
+            self.assertEqual((root / 'runtime/same.cpp').stat().st_mtime_ns, built - 10**12)
+            self.assertEqual((root / 'runtime/fixed.cpp').stat().st_mtime_ns, now)
 
     def test_a_coarse_file_system_records_the_time_it_kept(self):
         commit, now = 1_799_990_000 * 10**9, 1_800_100_000 * 10**9 + 123_456_789
@@ -217,44 +216,44 @@ class BuildTests(unittest.TestCase):
         def coarse(path, ns):
             utime(path, ns=tuple(t - t % (2 * 10**9) for t in ns))
         with tempfile.TemporaryDirectory() as folder:
-            root = self.release_source(folder, {'bozo/port/a.cpp': b'a'})
+            root = self.release_source(folder, {'runtime/a.cpp': b'a'})
             self.date(root, commit)
             out = Path(folder) / 'work'
             (out / 'build').mkdir(parents=True)
             (out / 'build/build.ninja').write_bytes(b'')
             with patch.object(con_build.os, 'utime', coarse):
                 self.settle(root, out, now)
-                kept = (root / 'bozo/port/a.cpp').stat().st_mtime_ns
+                kept = (root / 'runtime/a.cpp').stat().st_mtime_ns
                 with patch.object(con_build, 'sha1_file', side_effect=AssertionError('hashed again')):
                     self.settle(root, out, now + 10**9)
-            self.assertEqual((root / 'bozo/port/a.cpp').stat().st_mtime_ns, kept)
+            self.assertEqual((root / 'runtime/a.cpp').stat().st_mtime_ns, kept)
 
     def test_a_corrupt_record_or_a_missing_file_is_not_an_error(self):
         commit, now = 1_799_990_000 * 10**9, 1_800_100_000 * 10**9
         with tempfile.TemporaryDirectory() as folder:
-            root = self.release_source(folder, {'bozo/port/a.cpp': b'a', 'bozo/port/gone.cpp': b'g'})
-            (root / 'bozo/port/gone.cpp').unlink()
+            root = self.release_source(folder, {'runtime/a.cpp': b'a', 'runtime/gone.cpp': b'g'})
+            (root / 'runtime/gone.cpp').unlink()
             self.date(root, commit)
             out = Path(folder) / 'work'
             (out / 'build').mkdir(parents=True)
             (out / 'build/build.ninja').write_bytes(b'')
             (out / con_build.SOURCE_TIMES).write_text('{not json', encoding='utf-8')
             self.settle(root, out, now)
-            self.assertEqual((root / 'bozo/port/a.cpp').stat().st_mtime_ns, now)
+            self.assertEqual((root / 'runtime/a.cpp').stat().st_mtime_ns, now)
             record = json.loads((out / con_build.SOURCE_TIMES).read_text(encoding='utf-8'))
-            self.assertNotIn('source/bozo/port/gone.cpp', record)
+            self.assertNotIn('source/runtime/gone.cpp', record)
 
     def test_a_file_it_cannot_date_is_skipped(self):
         commit, now = 1_799_990_000 * 10**9, 1_800_100_000 * 10**9
         with tempfile.TemporaryDirectory() as folder:
-            root = self.release_source(folder, {'bozo/port/a.cpp': b'a'})
+            root = self.release_source(folder, {'runtime/a.cpp': b'a'})
             self.date(root, commit)
             out = Path(folder) / 'work'
             (out / 'build').mkdir(parents=True)
             (out / 'build/build.ninja').write_bytes(b'')
             with patch.object(con_build.os, 'utime', side_effect=PermissionError('not yours')):
                 self.settle(root, out, now)
-            self.assertEqual((root / 'bozo/port/a.cpp').stat().st_mtime_ns, commit)
+            self.assertEqual((root / 'runtime/a.cpp').stat().st_mtime_ns, commit)
 
     @unittest.skipIf(os.name == 'nt', 'symbolic links need privileges on Windows')
     def test_a_linked_file_is_not_followed(self):
@@ -263,7 +262,7 @@ class BuildTests(unittest.TestCase):
             outside = Path(folder) / 'outside.c'
             outside.write_bytes(b'x')
             os.utime(outside, ns=(commit, commit))
-            root = self.release_source(folder, {'bozo/port/a.cpp': b'a'})
+            root = self.release_source(folder, {'runtime/a.cpp': b'a'})
             kit = Path(folder) / 'kit'
             (kit / 'deps').mkdir(parents=True)
             (kit / 'deps/link.c').symlink_to(outside)
@@ -276,25 +275,25 @@ class BuildTests(unittest.TestCase):
     def test_first_build_keeps_past_times_and_dates_future_ones_now(self):
         now = 1_800_000_000 * 10**9
         with tempfile.TemporaryDirectory() as folder:
-            root = self.release_source(folder, {'bozo/port/a.cpp': b'a', 'CMakeLists.txt': b'project'})
+            root = self.release_source(folder, {'runtime/a.cpp': b'a', 'CMakeLists.txt': b'project'})
             self.date(root, now - 10**12)
             os.utime(root / 'CMakeLists.txt', ns=(now + 3 * 3600 * 10**9,) * 2)
             out = Path(folder) / 'work'
             out.mkdir()
             self.settle(root, out, now)
-            self.assertEqual((root / 'bozo/port/a.cpp').stat().st_mtime_ns, now - 10**12)
+            self.assertEqual((root / 'runtime/a.cpp').stat().st_mtime_ns, now - 10**12)
             self.assertEqual((root / 'CMakeLists.txt').stat().st_mtime_ns, now)
 
     def test_update_without_a_record_over_a_build_dates_everything_now(self):
         commit, now = 1_799_990_000 * 10**9, 1_800_100_000 * 10**9
         with tempfile.TemporaryDirectory() as folder:
-            root = self.release_source(folder, {'bozo/port/a.cpp': b'a'})
+            root = self.release_source(folder, {'runtime/a.cpp': b'a'})
             self.date(root, commit)
             out = Path(folder) / 'work'
             (out / 'build').mkdir(parents=True)
             (out / 'build/build.ninja').write_bytes(b'')
             self.settle(root, out, now)
-            self.assertEqual((root / 'bozo/port/a.cpp').stat().st_mtime_ns, now)
+            self.assertEqual((root / 'runtime/a.cpp').stat().st_mtime_ns, now)
 
     def test_a_checkout_keeps_its_times(self):
         now = 1_800_000_000 * 10**9
@@ -317,114 +316,83 @@ class BuildTests(unittest.TestCase):
     def releases_with(what, digest):
         return tuple(r._replace(sha1=digest) if what in (r.boot, r.what) else r for r in con_build.RELEASES)
 
-    def test_verify_takes_the_european_disc_and_its_recomp_inputs(self):
+    def test_verify_takes_the_usa_disc(self):
         with tempfile.TemporaryDirectory() as folder:
-            build = self.disc_folder(folder, 'SCES_533.12')
+            build = self.disc_folder(folder, 'SLUS_205.65')
             digest = con_build.hashlib.sha1(b'elf').hexdigest()
-            releases = self.releases_with('SCES_533.12', digest)
+            releases = self.releases_with('SLUS_205.65', digest)
             with patch.object(con_build, 'RELEASES', releases), redirect_stdout(io.StringIO()):
-                self.assertEqual(build.step_verify(), 'SCES_533.12')
-                self.assertEqual(build.boot(), 'SCES_533.12')
-                self.assertEqual(build.elf(), str(Path(folder) / 'work' / 'SCES_533.12'))
-                self.assertEqual(build.symbol_map(), str(ROOT / 'recomp' / 'pal' / 'sc3_symbols.txt'))
-                self.assertTrue(build.wanted('SCES_533.12'))
-                self.assertFalse(build.wanted('SLUS_212.16'))
-
-    def test_verify_takes_the_korean_disc_and_its_recomp_inputs(self):
-        with tempfile.TemporaryDirectory() as folder:
-            build = self.disc_folder(folder, 'SCKA_200.59')
-            digest = con_build.hashlib.sha1(b'elf').hexdigest()
-            releases = self.releases_with('SCKA_200.59', digest)
-            with patch.object(con_build, 'RELEASES', releases), redirect_stdout(io.StringIO()):
-                self.assertEqual(build.step_verify(), 'SCKA_200.59')
-                self.assertEqual(build.boot(), 'SCKA_200.59')
-                self.assertEqual(build.elf(), str(Path(folder) / 'work' / 'SCKA_200.59'))
-                self.assertEqual(build.symbol_map(), str(ROOT / 'recomp' / 'kor' / 'sc3_symbols.txt'))
-                self.assertTrue(build.wanted('SCKA_200.59'))
-                self.assertFalse(build.wanted('SLUS_212.16'))
-                self.assertFalse(build.wanted('SCES_533.12'))
-
-    def test_verify_tells_the_arcade_edition_from_the_usa_disc(self):
-        digest = con_build.hashlib.sha1(b'elf').hexdigest()
-        for patched, what in (('Arcade Edition v1.20 (SLUS-21216, a fan mod)', 'Arcade Edition'),
-                              ('USA disc (SLUS-21216)', 'USA disc')):
-            with tempfile.TemporaryDirectory() as folder, self.subTest(what):
-                build = self.disc_folder(folder, 'SLUS_212.16')
-                with patch.object(con_build, 'RELEASES', self.releases_with(patched, digest)), \
-                        redirect_stdout(io.StringIO()):
-                    self.assertEqual(build.step_verify(), 'SLUS_212.16')
-                    self.assertEqual(build.state['elf_sha1'], digest)
-                    self.assertIn(what, build.release().what)
-                    self.assertEqual(build.symbol_map(), str(ROOT / 'recomp' / 'sc3_symbols.txt'))
+                self.assertEqual(build.step_verify(), 'SLUS_205.65')
+                self.assertEqual(build.state['elf_sha1'], digest)
+                self.assertEqual(build.boot(), 'SLUS_205.65')
+                self.assertEqual(build.elf(), str(Path(folder) / 'work' / 'SLUS_205.65'))
+                self.assertEqual(build.release().what, 'USA disc (SLUS-20565)')
 
     def test_a_work_folder_verified_before_releases_had_a_sha1_builds_the_usa_disc(self):
         with tempfile.TemporaryDirectory() as folder:
-            build = self.disc_folder(folder, 'SLUS_212.16')
-            build.state = {'boot': 'SLUS_212.16'}
-            self.assertEqual(build.release().what, 'USA disc (SLUS-21216)')
+            build = self.disc_folder(folder, 'SLUS_205.65')
+            build.state = {'boot': 'SLUS_205.65'}
+            self.assertEqual(build.release().what, 'USA disc (SLUS-20565)')
 
-    def test_check_answers_the_arcade_edition_by_name(self):
+    def test_check_answers_the_usa_disc_by_name(self):
         with tempfile.TemporaryDirectory() as folder:
-            (Path(folder) / 'SLUS_212.16').write_bytes(b'elf')
-            releases = self.releases_with('Arcade Edition v1.20 (SLUS-21216, a fan mod)',
-                                          con_build.hashlib.sha1(b'elf').hexdigest())
+            (Path(folder) / 'SLUS_205.65').write_bytes(b'elf')
+            releases = self.releases_with('SLUS_205.65', con_build.hashlib.sha1(b'elf').hexdigest())
             with patch.object(con_build, 'RELEASES', releases), redirect_stdout(io.StringIO()) as printed:
                 self.assertEqual(con_build.check_disc(folder), 0)
-            self.assertIn('OK Arcade Edition v1.20', printed.getvalue())
+            self.assertIn('OK USA disc (SLUS-20565)', printed.getvalue())
 
-    def test_extract_replaces_the_other_releases_elf_of_the_same_size(self):
+    def test_extract_replaces_a_damaged_elf_of_the_same_size(self):
         with tempfile.TemporaryDirectory() as folder:
-            build = self.disc_folder(folder, 'SLUS_212.16', b'elf')
+            build = self.disc_folder(folder, 'SLUS_205.65', b'elf')
             work = Path(build.disc_dir)
             work.mkdir()
-            (work / 'SLUS_212.16').write_bytes(b'usa')
-            build.state = {'boot': 'SLUS_212.16', 'elf_sha1': con_build.hashlib.sha1(b'elf').hexdigest()}
-            releases = self.releases_with('Arcade Edition v1.20 (SLUS-21216, a fan mod)',
-                                          con_build.hashlib.sha1(b'elf').hexdigest())
+            (work / 'SLUS_205.65').write_bytes(b'bad')
+            build.state = {'boot': 'SLUS_205.65', 'elf_sha1': con_build.hashlib.sha1(b'elf').hexdigest()}
+            releases = self.releases_with('SLUS_205.65', con_build.hashlib.sha1(b'elf').hexdigest())
             with patch.object(con_build, 'RELEASES', releases), redirect_stdout(io.StringIO()):
                 build.extract_files(folder)
-            self.assertEqual((work / 'SLUS_212.16').read_bytes(), b'elf')
+            self.assertEqual((work / 'SLUS_205.65').read_bytes(), b'elf')
 
-    def test_verify_names_the_usa_disc_for_a_slus_neither_release_has(self):
+    def test_extract_copies_the_sound_modules_beside_the_elf(self):
         with tempfile.TemporaryDirectory() as folder:
-            build = self.disc_folder(folder, 'SLUS_212.16')
-            with self.assertRaises(con_build.BuildError) as raised:
-                build.step_verify()
-            self.assertIn('expected 9bbb67a70137052931bc245855eedeee6bbe5b49', str(raised.exception))
-            self.assertIn('USA disc (SLUS-21216)', str(raised.exception))
+            build = self.disc_folder(folder, 'SLUS_205.65', b'elf')
+            modules = Path(folder) / 'BG' / '0MOD'
+            modules.mkdir(parents=True)
+            for name in ('LIBSD.IRX', 'SDRDRV.IRX', 'HELLO.IRX', 'OTHER.IRX'):
+                (modules / name).write_bytes(name.encode())
+            build.state = {'boot': 'SLUS_205.65', 'elf_sha1': con_build.hashlib.sha1(b'elf').hexdigest()}
+            releases = self.releases_with('SLUS_205.65', con_build.hashlib.sha1(b'elf').hexdigest())
+            with patch.object(con_build, 'RELEASES', releases), redirect_stdout(io.StringIO()):
+                build.extract_files(folder)
+            work = Path(build.disc_dir)
+            self.assertEqual(sorted(p.name for p in (work / 'BG' / '0MOD').iterdir()),
+                             ['HELLO.IRX', 'LIBSD.IRX', 'SDRDRV.IRX'])
+            self.assertEqual((work / 'SLUS_205.65').read_bytes(), b'elf')
 
     def test_verify_names_the_disc_a_damaged_copy_should_be(self):
         with tempfile.TemporaryDirectory() as folder:
-            build = self.disc_folder(folder, 'SCES_533.12')
+            build = self.disc_folder(folder, 'SLUS_205.65')
             with self.assertRaises(con_build.BuildError) as raised:
                 build.step_verify()
             self.assertIn('SHA-1', str(raised.exception))
-            self.assertIn('SCES-53312', str(raised.exception))
+            self.assertIn('expected 89fc400cf533d3eacca4264c8c315ad30d9fd735', str(raised.exception))
+            self.assertIn('USA disc (SLUS-20565)', str(raised.exception))
 
     def test_verify_refuses_another_release(self):
         with tempfile.TemporaryDirectory() as folder:
-            build = self.disc_folder(folder, 'SLES_533.70')
+            build = self.disc_folder(folder, 'SLES_123.45')
             with self.assertRaises(con_build.BuildError) as raised:
                 build.step_verify()
-            self.assertIn('boots SLES_533.70', str(raised.exception))
-            self.assertIn('SLUS-21216', str(raised.exception))
-            self.assertIn('SCES-53312', str(raised.exception))
-            self.assertIn('SCKA-20059', str(raised.exception))
-
-    def test_verify_names_another_korean_release(self):
-        with tempfile.TemporaryDirectory() as folder:
-            build = self.disc_folder(folder, 'SCKA_200.99')
-            with self.assertRaises(con_build.BuildError) as raised:
-                build.step_verify()
-            self.assertIn('boots SCKA_200.99', str(raised.exception))
-            self.assertIn('SCKA-20059', str(raised.exception))
+            self.assertIn('boots SLES_123.45', str(raised.exception))
+            self.assertIn('SLUS-20565', str(raised.exception))
 
     def test_a_work_folder_without_a_verify_record_builds_the_extracted_disc(self):
         with tempfile.TemporaryDirectory() as folder:
             build = self.disc_folder(folder, 'ignored')
             Path(build.disc_dir).mkdir()
-            (Path(build.disc_dir) / 'SCES_533.12').write_bytes(b'')
-            self.assertEqual(build.boot(), 'SCES_533.12')
+            (Path(build.disc_dir) / 'SLUS_205.65').write_bytes(b'')
+            self.assertEqual(build.boot(), 'SLUS_205.65')
 
     @unittest.skipUnless((ENGINE / 'tools/native_pack/ps2_disc.py').is_file(), 'no BozoEngine checkout')
     def test_check_refuses_a_file_that_is_not_a_disc(self):
@@ -466,16 +434,16 @@ class ReleaseTests(unittest.TestCase):
             release_zip(good)
             self.assertEqual(make_release.verify_zip(good), [])
             other = Path(folder) / 'other.zip'
-            release_zip(other, [('SoulCaliburIII_Recomp-0.1.0-bozo/README.txt', b'x')])
+            release_zip(other, [('ChampionsOfNorrath_Recomp-0.1.0-bozo/README.txt', b'x')])
             self.assertTrue(any('top folders' in p for p in make_release.verify_zip(other)))
 
     def test_release_rejects_game_files(self):
         with tempfile.TemporaryDirectory() as folder:
-            cases = [('SoulCaliburIII_Recomp/source/hidden.dat', b'\x7fELF' + b'\0' * 100, 'an ELF file'),
-                     ('SoulCaliburIII_Recomp/game/SLUS_212.16', b'x', 'named like a file of the game'),
-                     ('SoulCaliburIII_Recomp/source/SCKA_200.59', b'x', 'named like a file of the game'),
-                     ('SoulCaliburIII_Recomp/source/packs/sc3_meshes.pack', b'x', 'named like a file of the game'),
-                     ('SoulCaliburIII_Recomp/source/PS2Recomp/runtime.cpp', b'x', 'PS2Recomp')]
+            cases = [('ChampionsOfNorrath_Recomp/source/hidden.dat', b'\x7fELF' + b'\0' * 100, 'an ELF file'),
+                     ('ChampionsOfNorrath_Recomp/game/SLUS_205.65', b'x', 'named like a file of the game'),
+                     ('ChampionsOfNorrath_Recomp/source/SLES_123.45', b'x', 'named like a file of the game'),
+                     ('ChampionsOfNorrath_Recomp/source/BG/KELETHIN.GOB', b'x', 'named like a file of the game'),
+                     ('ChampionsOfNorrath_Recomp/source/PS2Recomp/runtime.cpp', b'x', 'PS2Recomp')]
             for name, data, problem in cases:
                 path = Path(folder) / 'bad.zip'
                 release_zip(path, [(name, data)])
@@ -485,7 +453,7 @@ class ReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'other.zip'
             with zipfile.ZipFile(path, 'w') as archive:
-                archive.writestr('TMB_Recomp_Bozo/SC3 Launcher.exe', b'x')
+                archive.writestr('TMB_Recomp_Bozo/CoN Launcher.exe', b'x')
             archive = apply_update.Archive(str(path))
             with self.assertRaises(apply_update.UpdateError):
                 apply_update.checked_names(archive, '0.1.0')
@@ -496,13 +464,13 @@ class ReleaseTests(unittest.TestCase):
         for name in make_release.LINUX_REQUIRED:
             file = stage / name
             file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_bytes(b'\x7fELF launcher' if name == 'sc3-launcher' else b'version = 0.1.1\n')
-        (stage / 'sc3-launcher').chmod(0o755)
+            file.write_bytes(b'\x7fELF launcher' if name == 'con-launcher' else b'version = 0.1.1\n')
+        (stage / 'con-launcher').chmod(0o755)
         for name, data in extra:
             (stage / name).parent.mkdir(parents=True, exist_ok=True)
             (stage / name).write_bytes(data)
-        path = Path(folder) / 'SoulCaliburIII_Recomp-0.1.1-linux.tar.gz'
-        make_release.tar_dir(str(stage), str(path), 'SoulCaliburIII_Recomp', 1700000000)
+        path = Path(folder) / 'ChampionsOfNorrath_Recomp-0.1.1-linux.tar.gz'
+        make_release.tar_dir(str(stage), str(path), 'ChampionsOfNorrath_Recomp', 1700000000)
         return path
 
     def test_linux_release_has_one_folder_the_launcher_and_no_other_elf(self):
@@ -511,12 +479,12 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(make_release.verify_tar(str(good)), [])
             with tarfile.open(good) as tf:
                 if sys.platform != 'win32':
-                    self.assertEqual(tf.getmember('SoulCaliburIII_Recomp/sc3-launcher').mode, 0o755)
-                self.assertEqual(tf.getmember('SoulCaliburIII_Recomp/README.txt').mode, 0o644)
-            bad = self.linux_release(folder, [('source/tool', b'\x7fELF other'), ('game/SLUS_212.16', b'x')])
+                    self.assertEqual(tf.getmember('ChampionsOfNorrath_Recomp/con-launcher').mode, 0o755)
+                self.assertEqual(tf.getmember('ChampionsOfNorrath_Recomp/README.txt').mode, 0o644)
+            bad = self.linux_release(folder, [('source/tool', b'\x7fELF other'), ('game/SLUS_205.65', b'x')])
             problems = make_release.verify_tar(str(bad))
             self.assertTrue(any('source/tool: an ELF file' in p for p in problems), problems)
-            self.assertTrue(any('SLUS_212.16' in p for p in problems), problems)
+            self.assertTrue(any('SLUS_205.65' in p for p in problems), problems)
 
     def test_linux_release_is_reproducible(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
@@ -534,14 +502,14 @@ class ReleaseTests(unittest.TestCase):
                                   '--keep-zip'], stdout=subprocess.PIPE, universal_newlines=True)
             self.assertEqual(out.returncode, 0, out.stdout)
             self.assertIn('done 0.1.1', out.stdout)
-            self.assertTrue(os.access(install / 'sc3-launcher', os.X_OK) or sys.platform == 'win32')
+            self.assertTrue(os.access(install / 'con-launcher', os.X_OK) or sys.platform == 'win32')
             self.assertEqual((install / 'game/keep.txt').read_bytes(), b'player')
 
     def test_update_refuses_a_link_in_a_linux_release(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'linked.tar.gz'
             with tarfile.open(path, 'w:gz') as tf:
-                link = tarfile.TarInfo('SoulCaliburIII_Recomp/source/escape')
+                link = tarfile.TarInfo('ChampionsOfNorrath_Recomp/source/escape')
                 link.type, link.linkname = tarfile.SYMTYPE, '/etc'
                 tf.addfile(link)
             with self.assertRaises(apply_update.UpdateError):
@@ -582,13 +550,13 @@ class RecompLauncherTests(unittest.TestCase):
         return json.loads((ROOT / 'recomplauncher.json').read_text(encoding='utf-8'))
 
     def test_progress_lines_follow_the_steps(self):
-        self.assertEqual(con_build.progress_line(('PROGRESS', 'verify', '1/8', 'Checking the disc')),
+        self.assertEqual(con_build.progress_line(('PROGRESS', 'verify', '1/7', 'Checking the disc')),
                          'progress 0.000 Checking the disc')
-        before = sum(con_build.STEP_WEIGHTS[s] for s in con_build.STEPS[:con_build.STEPS.index('packs')])
-        half = (before + con_build.STEP_WEIGHTS['packs'] / 2) / sum(con_build.STEP_WEIGHTS.values())
-        self.assertEqual(con_build.progress_line(('PERCENT', 'packs', 50)),
-                         'progress %.3f Converting textures and models (50%%)' % half)
-        for other in (('SKIP', 'verify', '1/8'), ('DONE', 'stage', '8/8', 1.0), ('INFO', 'total', '1 s'),
+        before = sum(con_build.STEP_WEIGHTS[s] for s in con_build.STEPS[:con_build.STEPS.index('compile')])
+        half = (before + con_build.STEP_WEIGHTS['compile'] / 2) / sum(con_build.STEP_WEIGHTS.values())
+        self.assertEqual(con_build.progress_line(('PERCENT', 'compile', 50)),
+                         'progress %.3f Compiling (this takes a while) (50%%)' % half)
+        for other in (('SKIP', 'verify', '1/7'), ('DONE', 'stage', '7/7', 1.0), ('INFO', 'total', '1 s'),
                       ('ERROR', 'compile', 'x')):
             self.assertIsNone(con_build.progress_line(other))
         self.assertEqual(set(con_build.STEP_WEIGHTS), set(con_build.STEPS))
@@ -648,25 +616,24 @@ class RecompLauncherTests(unittest.TestCase):
             self.assertIn(flag, help_text)
         self.assertIn('--progress-lines', prepare['args'])
         self.assertEqual(prepare['done'], ['{install}/game/built_from.ini'])
-        # The folder the build stages into, and the ELF's region-free name in it.
+        # The folder the build stages into, the game's names (norrath.exe on Windows) and the ELF in it.
         self.assertEqual(prepare['args'][prepare['args'].index('--game') + 1], '{install}/game')
-        self.assertEqual(start['program'], ['game/' + con_build.GAME_EXE + '.exe', 'game/' + con_build.GAME_EXE])
-        self.assertEqual(start['args'], ['--elf', '{install}/game/' + con_build.BOOT_COPY, '--iso',
+        self.assertEqual(start['program'], ['game/norrath.exe', 'game/con'])
+        self.assertIn(con_build.GAME_EXE + con_build.EXE, ('norrath.exe', 'con'))
+        self.assertEqual(start['args'], ['--elf', '{install}/game/' + con_build.RELEASES[0].boot, '--iso',
                                          '{install}/game/disc.iso'])
         # Everything the game writes (cards, settings, logs, save states) in RecompLauncher's {data}.
         self.assertEqual(start['env'], {'PS2X_USER_DIR': '{data}'})
-        self.assertEqual(m['saves'], ['{data}/mc0', '{data}/mc1', '{data}/arcade-edition/mc0', '{data}/arcade-edition/mc1'])
+        self.assertEqual(m['saves'], ['{data}/mc0', '{data}/mc1'])
 
     def test_settings_are_keys_the_game_reads(self):
         m = self.manifest()
         files = {c.get('id', 'video'): c['file'][0]['path'] for c in m['config']}
-        self.assertEqual(files, {'video': '{data}/video.ini', 'sc3': '{data}/sc3.ini'})
-        sc3_ini = set(re.findall(r'<< "([a-z]+) = "', (ROOT / 'bozo' / 'sc3_settings.cpp').read_text(encoding='utf-8')))
-        self.assertEqual(sc3_ini, {'deflicker', 'mipmaps'})
+        self.assertEqual(files, {'video': '{data}/video.ini'})
         video_source = ENGINE / 'runtime' / 'app' / 'video_settings.cpp'
         video_keys = (set(re.findall(r'name == "([a-z_]+)"', video_source.read_text(encoding='utf-8')))
                       if video_source.is_file() else None)
-        written = {'video': video_keys, 'sc3': sc3_ini}
+        written = {'video': video_keys}
         ids = [s['id'] for s in m['settings']]
         self.assertEqual(len(ids), len(set(ids)))
         for setting in m['settings']:
@@ -683,7 +650,7 @@ class RecompLauncherTests(unittest.TestCase):
             self.assertIn(setting['defaults'], [c['set'] for c in setting['choices']], setting['id'])
 
     def test_exit_codes_explain_what_the_game_returns(self):
-        # sc3 returns 0 on a quit, 1 on a FAULT end, 2 when its files are missing, 3 when the window or OpenGL fails.
+        # con returns 0 on a quit, 1 on a FAULT end, 2 when its files are missing, 3 when the window or OpenGL fails.
         codes = self.manifest()['exit_codes']
         self.assertEqual(set(codes), {'0', '1', '2', '3'})
         self.assertEqual(codes['0'], 'ok')
@@ -697,8 +664,8 @@ class RecompLauncherTests(unittest.TestCase):
             with zipfile.ZipFile(path, 'w') as archive:
                 for name in REQUIRED:
                     if name != 'recomplauncher.json':
-                        archive.writestr('SoulCaliburIII_Recomp/' + name, b'fixture')
-            self.assertIn('SoulCaliburIII_Recomp/recomplauncher.json is missing', make_release.verify_zip(str(path)))
+                        archive.writestr('ChampionsOfNorrath_Recomp/' + name, b'fixture')
+            self.assertIn('ChampionsOfNorrath_Recomp/recomplauncher.json is missing', make_release.verify_zip(str(path)))
 
 
 if __name__ == '__main__':

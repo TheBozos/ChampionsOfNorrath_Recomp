@@ -38,3 +38,6 @@ runs/
 # The BozoEngine release cmake/bozo_engine.json pins (cmake/bozo_engine_fetch.cmake)
 /BozoEngine/
 /.BozoEngine-unpack/
+
+# Python caches (the release tools and their tests)
+__pycache__/
