@@ -97,6 +97,22 @@ For the window, configure with `-DCON_WINDOW=ON` and build the `con` target. It 
 The run prints what the game logs and why it stopped. Without input it stays in the start-up screens; `--pad-script`
 takes a frame-keyed script (`frame:BUTTON/frames`, with upper-case button names, such as `300:START/8`).
 
+## Cheats
+
+The window's settings (F2) have a Cheats tab, and both runners read the same switches from the environment at launch.
+They are never saved.
+
+| Cheat | Variable | What it does |
+|---|---|---|
+| Invulnerable | `CON_INVULNERABLE=1` | The game's own god mode (`cheatInvulnerability`): no damage, falls included |
+| Debug pause menu | `CON_DEBUG_MENU=1` | The developers' pause menu (Start+L2+R2): level warp, invulnerability |
+| Infinite mana | `CON_INFINITE_MANA=1` (or `13`: players 1 and 3) | Mana held at its maximum |
+| Gold | `CON_GOLD=<n>` | Added to every player once a game is under way |
+| Experience | `CON_EXPERIENCE=<n>` | Given to every player through the game's own level-ups |
+| Level warp | `CON_WARP=<level>[@frame]` | The game's own level change, to one of the 63 levels of its warp list |
+
+`CON_CHEATS_LOG=1` prints what they change and the first player's level, health, mana and gold when they move.
+
 `scripts/remote_bozo_build.sh` builds on another x86-64 Linux machine over ssh (`REMOTE_HOST`, default `stallman`) and
 copies the program back.
 
