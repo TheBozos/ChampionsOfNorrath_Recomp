@@ -70,8 +70,9 @@ disc IRX ──► BozoEngine tools/native_irx ───────────
   run; retired graphics registers fault if anything else reaches them.
 - SDRDRV, LIBSD and HELLO are translated from your disc at build time and run on BozoEngine's compiled-library host.
 
-The engine is the `BozoEngine/` git submodule: [TheBozos/BozoEngine](https://github.com/TheBozos/BozoEngine). Fixes made
-for this port that are not specific to the game go there.
+The engine is [TheBozos/BozoEngine](https://github.com/TheBozos/BozoEngine), the release `cmake/bozo_engine.json` pins:
+the configure step downloads it, checks its SHA-256 and unpacks it into `BozoEngine/`. `-DBOZO_ENGINE_DIR=<checkout>`
+builds on a BozoEngine checkout instead. Fixes made for this port that are not specific to the game go there.
 
 ## Requirements
 
@@ -83,7 +84,7 @@ for this port that are not specific to the game go there.
 ## Build and run
 
 ```bash
-git clone --recurse-submodules https://github.com/TheBozos/ChampionsOfNorrath_Recomp.git
+git clone https://github.com/TheBozos/ChampionsOfNorrath_Recomp.git
 cd ChampionsOfNorrath_Recomp
 scripts/extract_iso.sh "/path/to/Champions of Norrath (USA).iso"   # disc files, both layers -> game/
 cmake -S . -B build/bozo -G Ninja -DCON_ELF="$PWD/game/SLUS_205.65" -DBOZO_BUILD_TOOLS=OFF
@@ -114,7 +115,7 @@ copies the program back.
 
 | Path | Contents |
 |---|---|
-| `BozoEngine/` | The recompiler and runtime (git submodule, TheBozos/BozoEngine) |
+| `cmake/bozo_engine.json` | The BozoEngine release the build downloads into `BozoEngine/` |
 | `CMakeLists.txt`, `cmake/bozo.cmake` | Generate the game's code and link it with `runtime/` |
 | `bozo/` | The runners (`con_headless.cpp`, `con_window.cpp`) and the texture check (`con_tex_check.cpp`) |
 | `recomp/` | Functions left as stubs for the overrides (`con_stubs.txt`) |
