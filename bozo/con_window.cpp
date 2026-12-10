@@ -8,6 +8,7 @@
 #include "con_cheats_tab.h"
 #include "con_functions.h"
 #include "con_state_options.h"
+#include "con_widescreen.h"
 #include "con_world.h"
 
 #include "bozo/app/app.h"
@@ -161,6 +162,9 @@ int main(int argc, char **argv)
     bozo::port::Registry registry;
     port->install(registry);
     con::cheats::installTab();
+    bozo::app::video::offerWidescreen(true);
+    con::widescreen::setSource([] { return bozo::app::video::current().widescreen; });
+    con::widescreen::setAspectSink([](float aspect) { bozo::app::setPictureAspect(aspect); });
     const std::vector<uint32_t> missing = bozo::port::undeclared(registry, con_external_table, con_external_count);
     if (!missing.empty())
     {
