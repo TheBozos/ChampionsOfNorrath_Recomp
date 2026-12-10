@@ -39,6 +39,12 @@ namespace con::cheats
             launchValue("CON_DEBUG_MENU");
             ImGui::TextDisabled("Start+L2+R2 while playing opens the developers' menu: level warp, invulnerability.");
 
+            on = oneHitKill();
+            if (ImGui::Checkbox("One-hit kill", &on))
+                setOneHitKill(on);
+            launchValue("CON_ONE_HIT_KILL");
+            ImGui::TextDisabled("A monster a player hits (spells and arrows too) dies of it. Critters, props and containers are left alone.");
+
             ImGui::SeparatorText("Players");
             const uint32_t count = playerCount();
             uint32_t mana = infiniteMana();
