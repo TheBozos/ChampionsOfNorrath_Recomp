@@ -46,6 +46,7 @@ namespace con::cheats
         uint64_t g_warpFrame = 0, g_frame = 0;
         std::mutex g_mutex;
         bool g_log = false;
+        bool g_wroteInvulnerable = false, g_wroteDebugMenu = false;
 
         template <typename T>
         T get(const uint8_t *rdram, uint32_t address)
@@ -174,11 +175,10 @@ namespace con::cheats
         const uint32_t gp = getRegU32(ctx, 28);
         const uint32_t count = std::min(get<uint32_t>(rdram, gp - kPlayerCount), kPlayers);
         const uint32_t mana = g_infiniteMana.load(std::memory_order_relaxed);
-        static bool s_invulnerable = false, s_debugMenu = false;
-        if (const bool on = g_invulnerable.load(std::memory_order_relaxed); on != s_invulnerable)
-            put<uint32_t>(rdram, gp - kInvulnerable, (s_invulnerable = on) ? 1u : 0u);
-        if (const bool on = g_debugMenu.load(std::memory_order_relaxed); on != s_debugMenu)
-            put<uint8_t>(rdram, gp - kDebugMenu, (s_debugMenu = on) ? 1u : 0u);
+        if (const bool on = g_invulnerable.load(std::memory_order_relaxed); on != g_wroteInvulnerable)
+            put<uint32_t>(rdram, gp - kInvulnerable, (g_wroteInvulnerable = on) ? 1u : 0u);
+        if (const bool on = g_debugMenu.load(std::memory_order_relaxed); on != g_wroteDebugMenu)
+            put<uint8_t>(rdram, gp - kDebugMenu, (g_wroteDebugMenu = on) ? 1u : 0u);
         const bool playing = count && get<float>(rdram, kPlayersAt + kHealthMax) > 0.0f;
         const int32_t gold = playing ? g_gold.exchange(0, std::memory_order_relaxed) : 0;
         const int32_t experience = playing ? g_experience.exchange(0, std::memory_order_relaxed) : 0;
@@ -241,5 +241,11 @@ namespace con::cheats
             g_warp = value.substr(0, at);
             g_warpFrame = at == std::string::npos ? 0 : std::strtoull(value.c_str() + at + 1, nullptr, 10);
         }
+    }
+
+    void stateLoaded()
+    {
+        g_wroteInvulnerable = false;
+        g_wroteDebugMenu = false;
     }
 }

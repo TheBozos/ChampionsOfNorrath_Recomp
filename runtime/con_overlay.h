@@ -22,4 +22,5 @@ namespace con::overlay
     // Triangles in screen pixels, drawn in the 2D list's layer order, clipped to the rectangle.
     void queue(int32_t layer, std::shared_ptr<const bozo::render::Texture> texture, std::vector<bozo::render::Vertex> triangles,
                const Clip &clip);
+    void stateLoaded();
 }

@@ -38,4 +38,5 @@ namespace con::cheats
 
     void frame(uint8_t *rdram, R5900Context *ctx, Runtime *rt);
     void install(bozo::port::Registry &runtime);
+    void stateLoaded();
 }

@@ -9,6 +9,7 @@
 #include "bozo/app/frame_pacer.h"
 #include "bozo/context.h"
 #include "bozo/port.h"
+#include "bozo/state.h"
 
 #include <algorithm>
 #include <array>
@@ -173,4 +174,6 @@ namespace con::graphics
         runtime.nativeGraphics(&instruction);
         runtime.registerFunction(kDrawWaitFinished, &drawWaitFinished);
     }
+
+    void state(bozo::state::Archive &a) { bozo::state::fields(a, g_frameEndCycle, g_clockDebt); }
 }

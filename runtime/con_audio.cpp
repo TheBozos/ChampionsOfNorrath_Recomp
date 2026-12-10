@@ -47,4 +47,12 @@ namespace con::audio
         libraries.sif.resetProvider = [h] { h->reset(); };
         libraries.audioProvider = [h](uint64_t cycle) { return h->advanceTo(cycle); };
     }
+
+    void state(bozo::state::Archive &a)
+    {
+        g_host->serialize(a);
+        bozo::state::fields(a, g_otherModules);
+    }
+
+    std::string unsaveable() { return g_host ? g_host->unsaveable() : std::string(); }
 }
