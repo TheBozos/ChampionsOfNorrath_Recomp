@@ -46,6 +46,10 @@ jobs:
       - name: Launcher (Linux)
         if: runner.os == 'Linux'
         run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q pkg-config libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
+            libxtst-dev libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libegl-dev libgl-dev \
+            libgles-dev
           cmake -S launcher -B build/launcher -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build/launcher -j 4
           build/launcher/con-launcher --version | grep -qx 'version dev'
