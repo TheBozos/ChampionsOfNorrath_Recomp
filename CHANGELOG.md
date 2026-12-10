@@ -1,0 +1,42 @@
+# Changelog
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
+[Semantic Versioning](https://semver.org/). A release's section is the release notes' "What's new" and the launcher's.
+
+## [Unreleased]
+
+Nothing is released yet. What the port does so far, from your own USA disc (SLUS-20565):
+
+### Added
+- The game's EE code recompiled to C++ on BozoEngine, every Sony library answered natively, and the disc's sound
+  modules (SDRDRV, LIBSD, HELLO) translated at build time and run natively: no emulated GS, VU or IOP hardware, nothing
+  read from GS, GIF or VIF packets.
+- The game in a window held to the PC's clock at 60 frames a second, through the start-up screens, character creation,
+  cutscenes and into Kelethin; the game's random numbers seeded from the real-time clock.
+- Textures decoded at run time from the disc image's `.TEX` files (all 650,820 decode): no texture pack to build.
+- 3D drawn natively from the game's own data: level geometry lit by the level's lights, scenery models, characters with
+  their equipment, character lighting and shadows, environment-mapped surfaces, water tiles, floor decals, glow halos,
+  sky domes and the background layer.
+- Effects drawn natively: particle sprites, line particles, face sprites, weapon trails, spark lines and web strands,
+  heat haze, screen fades and flashes, the level's clear colour.
+- 2D drawn natively: the game's sprites and font, menus, dialogs, the HUD, untextured boxes and the automap (full
+  screen and corner) with its fog of war, markers and icons.
+- Movies decoded by BozoEngine and shown as the window's backdrop (not exercised yet).
+- Save states: F5 saves, F7 loads and F6 picks the slot in the window; `--save-state`, `--load-state` and `--dump-ram`
+  on the runners.
+- Cheats: a Cheats tab in the settings window (F2) and the `CON_*` launch switches (invulnerable, the developers' pause
+  menu, infinite mana, gold, experience, level warp).
+- CoN Launcher (`con-launcher` on Linux): checks your disc image, builds the game from it on your PC
+  (`scripts/con_build.py`, keeping the image as `game/disc.iso`), starts it, checks for updates and installs them; the
+  build kit, release and update tools and the release workflow (a draft release on a `v*` tag only), none of them run
+  yet for a release.
+- CI: CoN's tests, the launcher and the release tools' tests on Linux and Windows.
+
+### Fixed
+- Water levels no longer abort (the water simulation is stepped natively).
+- Random maps load (the game's `sqrt` uses its software doubles).
+
+### Known issues
+- Not played by hand yet; the sound has been measured but not listened to.
+- The Windows build of the game has not been tried.
+- Movies are not exercised.
