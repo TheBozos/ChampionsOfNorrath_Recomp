@@ -6,16 +6,16 @@
 
 namespace
 {
-    // scripts/con_build.py's STEPS (the build on BozoEngine), with their seconds on a first build with the kit (4 threads,
-    // SSD): the texture, mesh and 2D packs are most of it.
+    // scripts/con_build.py's STEPS (the build on BozoEngine), weighted as STEP_WEIGHTS there: compiling the recompiled
+    // code is most of it.
     struct StepInfo
     {
         const char *id;
         double weight;
     };
     const StepInfo kSteps[] = {
-        {"verify", 1},    {"extract", 15},    {"configure", 60}, {"tools", 12},
-        {"recompile", 2}, {"packs", 1000}, {"compile", 150},  {"stage", 1},
+        {"verify", 1},     {"extract", 15},   {"configure", 60}, {"tools", 12},
+        {"recompile", 10}, {"compile", 300}, {"stage", 1},
     };
 
     int indexOf(const std::vector<BuildStep> &steps, const std::string &id)

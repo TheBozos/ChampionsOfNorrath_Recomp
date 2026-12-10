@@ -1,18 +1,17 @@
-// SC3 Launcher: what a player double-clicks. Their disc image is checked, the game is built from it on their PC
+// CoN Launcher: what a player double-clicks. Their disc image is checked, the game is built from it on their PC
 // (scripts/con_build.py run by the build kit's Python, in the background), then started. The look is the team's:
 // RecompWatcher's PS2 BIOS blue, boot towers and glass (ui.cpp), drawn with Dear ImGui in an SDL3 window (ImGui's own
 // SDL3 and OpenGL 3 backends; window.h).
 //
 // The release folder it expects (its own folder, or --release <dir>):
-//   SC3 Launcher.exe (sc3-launcher on Linux)
-//   source\   the SoulCaliburIII_Recomp code (scripts\con_build.py, BozoEngine\...)
+//   CoN Launcher.exe (con-launcher on Linux)
+//   source\   the ChampionsOfNorrath_Recomp code (scripts\con_build.py, BozoEngine\...)
 //   kit\      the build kit (kit\python\python.exe, the compiler...); on Linux only kit_manifest.json and deps\, the
 //             system's python3 and compiler doing the rest
 //   build\    con_build's work folder (made here)
-//   game\     the game folder the build stages (made here): sc3.exe (sc3), the disc's ELF, disc.iso, packs\
-// The player's settings: launcher.ini in the runner's user folder (%APPDATA%\SoulCaliburIII_Recomp,
-// ~/.local/share/soulcalibur3_recomp on Linux, or PS2X_USER_DIR), next to the game's video.ini, which the Settings tab
-// writes in the runner's format.
+//   game\     the game folder the build stages (made here): norrath.exe (con on Linux), the disc's ELF, disc.iso
+// The player's settings: launcher.ini in the game's user folder (%APPDATA%\CoN_Recomp, ~/.local/share/con_recomp on
+// Linux, or PS2X_USER_DIR), next to the game's video.ini, which the Settings tab writes in the game's format.
 //
 // --selftest <iso> --shots <dir>: the whole flow without a hand on it, a screenshot of each screen (see selftest()).
 
@@ -47,26 +46,26 @@ using ui::S;
 #define TEAM_CREDITS "by boubou666 & Arzaroth"
 static const char *kSiteUrl = "https://thebozos.github.io/RecompWatcher/";
 // The release's version and source commit (CMake's LAUNCHER_VERSION / LAUNCHER_COMMIT, from scripts/make_release.py).
-#ifndef SC3_VERSION
-#define SC3_VERSION "dev"
+#ifndef CON_VERSION
+#define CON_VERSION "dev"
 #endif
-#ifndef SC3_COMMIT
-#define SC3_COMMIT ""
+#ifndef CON_COMMIT
+#define CON_COMMIT ""
 #endif
-static const char *kVersion = SC3_VERSION;
-static const char *kCommit = SC3_COMMIT;
+static const char *kVersion = CON_VERSION;
+static const char *kCommit = CON_COMMIT;
 // The update check: GitHub's latest release of the main repository (drafts and pre-releases are never "latest").
-static const char *kLatestReleaseApi = "https://api.github.com/repos/TheBozos/SoulCaliburIII_Recomp/releases/latest";
-static const char *kReleasePagePrefix = "https://github.com/TheBozos/SoulCaliburIII_Recomp/releases/tag/";
-// A release's files (the Update button): <prefix><tag>/SoulCaliburIII_Recomp-<version>.zip and its .sha256, the address
+static const char *kLatestReleaseApi = "https://api.github.com/repos/TheBozos/ChampionsOfNorrath_Recomp/releases/latest";
+static const char *kReleasePagePrefix = "https://github.com/TheBozos/ChampionsOfNorrath_Recomp/releases/tag/";
+// A release's files (the Update button): <prefix><tag>/ChampionsOfNorrath_Recomp-<version>.zip and its .sha256, the address
 // made here from the tag like the page's, never one read from the API's response.
-static const char *kReleaseDownloadPrefix = "https://github.com/TheBozos/SoulCaliburIII_Recomp/releases/download/";
+static const char *kReleaseDownloadPrefix = "https://github.com/TheBozos/ChampionsOfNorrath_Recomp/releases/download/";
 #ifdef _WIN32
-static std::string releaseZipName(const std::string &version) { return "SoulCaliburIII_Recomp-" + version + ".zip"; }
-static const wchar_t *kGameExeName = L"sc3.exe";
+static std::string releaseZipName(const std::string &version) { return "ChampionsOfNorrath_Recomp-" + version + ".zip"; }
+static const wchar_t *kGameExeName = L"norrath.exe";
 #else
-static std::string releaseZipName(const std::string &version) { return "SoulCaliburIII_Recomp-" + version + "-linux.tar.gz"; }
-static const wchar_t *kGameExeName = L"sc3";
+static std::string releaseZipName(const std::string &version) { return "ChampionsOfNorrath_Recomp-" + version + "-linux.tar.gz"; }
+static const wchar_t *kGameExeName = L"con";
 #endif
 
 // ---- language ----
@@ -84,8 +83,6 @@ static const char *stepTitle(const std::string &id)
         return L("Preparing the recompiler", "Préparation du recompilateur");
     if (id == "recompile")
         return L("Recompiling the game's code", "Recompilation du code du jeu");
-    if (id == "packs")
-        return L("Converting textures and models", "Conversion des textures et modèles");
     if (id == "configure")
         return L("Configuring the build", "Configuration de la compilation");
     if (id == "compile")
@@ -200,7 +197,7 @@ struct UpdateCheck
                              {
             std::string body, err;
             long status = 0;
-            const bool ok = plat::httpGet(url, std::string("SC3-Launcher/") + kVersion, body, status, err);
+            const bool ok = plat::httpGet(url, std::string("CoN-Launcher/") + kVersion, body, status, err);
             const std::string tag = ok && status == 200 ? jsonString(body, "tag_name") : std::string();
             // Only a plain tag goes into the page's address (the link is ours, never one read from the response).
             const bool plain = !tag.empty() && tag.size() < 64 &&
@@ -498,7 +495,7 @@ struct App
             if (!line.empty() && line.back() == '\r')
                 line.pop_back();
             // Only what it set aside in this release folder.
-            if (line.rfind(p.release, 0) != 0 || line.find(".sc3-old") == std::string::npos)
+            if (line.rfind(p.release, 0) != 0 || line.find(".con-old") == std::string::npos)
                 continue;
             const fs::path file = plat::path(line);
             if (!fs::remove(file, ec) && fs::exists(file, ec))
@@ -540,7 +537,7 @@ struct App
         const std::string zip = plat::str(plat::path(updateDir()) / plat::path(name));
         downloader = std::thread([this, url, zip]
                                  {
-            const std::string agent = std::string("SC3-Launcher/") + kVersion;
+            const std::string agent = std::string("CoN-Launcher/") + kVersion;
             std::atomic<uint64_t> shaDone{0}, shaTotal{0};
             std::string error;
             const bool ok = plat::httpDownload(url + ".sha256", agent, zip + ".sha256", shaDone, shaTotal, updateCancel, error, 4096) &&
@@ -662,13 +659,7 @@ struct App
     // before the stamp existed counts as changed when the source has one.
     bool codeChanged() const { return built() && !sourceCommit.empty() && builtCommit != sourceCommit; }
 
-    bool europe() const { return cfg.discRelease == "europe"; }
-    bool korea() const { return cfg.discRelease == "korea"; }
-    bool arcade() const { return cfg.discRelease == "arcade"; }
-    std::string elf() const
-    {
-        return plat::str(plat::path(p.game) / (europe() ? L"SCES_533.12" : korea() ? L"SCKA_200.59" : L"SLUS_212.16"));
-    }
+    std::string elf() const { return plat::str(plat::path(p.game) / L"SLUS_205.65"); }
     bool built() const { return exists(p.gameExe) && exists(elf()); }
     void saveConfig() { cfg.save(p.launcherIni); }
 
@@ -678,8 +669,8 @@ struct App
 
     void pickDisc()
     {
-        const std::string file = plat::pickDiscImage(win::nativeHandle(), L("Select your Soulcalibur III disc image",
-                                                                        "Choisir l'image disque de Soulcalibur III"),
+        const std::string file = plat::pickDiscImage(win::nativeHandle(), L("Select your Champions of Norrath disc image",
+                                                                        "Choisir l'image disque de Champions of Norrath"),
                                                      L("Disc images", "Images disque"), L("All files", "Tous les fichiers"));
         if (!file.empty())
             checkDisc(file);
@@ -723,10 +714,6 @@ struct App
         if (!ok.empty() && checker.exitCode() == 0)
         {
             cfg.disc = checkingPath; // a new disc: con_build's verify key changes, the rest follows
-            cfg.discRelease = ok.find("SCES") != std::string::npos     ? "europe"
-                              : ok.find("SCKA") != std::string::npos   ? "korea"
-                              : ok.find("Arcade") != std::string::npos ? "arcade"
-                                                                       : "usa";
             saveConfig();
             phase = Phase::Ready;
             tab = Tab::Play;
@@ -736,12 +723,10 @@ struct App
         // In plain words, with con_build's own message under it.
         discErrorDetail = err;
         if (err.find("boots") != std::string::npos)
-            discError = L("This disc image is another game, or another release. The USA disc (SLUS-21216), the "
-                          "European disc (SCES-53312), the Korean disc (SCKA-20059) and the Arcade Edition fan mod v1.20 "
-                          "are supported.",
-                          "Cette image disque est un autre jeu, ou une autre version. Le disque américain (SLUS-21216), le "
-                          "disque européen (SCES-53312), le disque coréen (SCKA-20059) et le mod Arcade Edition v1.20 sont "
-                          "pris en charge.");
+            discError = L("This disc image is another game, or another release. Only the USA disc (SLUS-20565) is "
+                          "supported.",
+                          "Cette image disque est un autre jeu, ou une autre version. Seul le disque américain (SLUS-20565) "
+                          "est pris en charge.");
         else if (err.find("SHA-1") != std::string::npos)
             discError = L("This copy differs from the original disc: modified or damaged. Make a fresh copy of your disc.",
                           "Cette copie diffère du disque d'origine : modifiée ou abîmée. Refaites une copie de votre disque.");
@@ -859,7 +844,7 @@ struct App
 
     std::string details() const
     {
-        std::string out = std::string("SC3 Launcher ") + kVersion + (*kCommit ? std::string(" (") + kCommit + ")" : "") + "\n";
+        std::string out = std::string("CoN Launcher ") + kVersion + (*kCommit ? std::string(" (") + kCommit + ")" : "") + "\n";
         out += "Source: " + sourceVersion + " " + sourceCommit + ", game built from: " + builtCommit + "\n";
         out += "Step: " + model.errorStep + "\nMessage: " + model.errorMessage + "\n";
         out += "Disc: " + cfg.disc + "\nRelease folder: " + p.release + "\n\n--- con_build output ---\n";
@@ -919,11 +904,9 @@ struct App
         hidden = true;
     }
 
-    // The game on BozoEngine: its ELF and disc image beside it (the packs too, found beside the ELF).
+    // The game on BozoEngine: its ELF and the disc image it reads its data from, beside it.
     bool startGame(std::string &error)
     {
-        const std::string language = cfg.gameLanguage.empty() ? plat::systemGameLanguage() : cfg.gameLanguage;
-        plat::setEnv("SC3_LANGUAGE", europe() ? language : std::string());
         return game.start(p.gameExe, {"--elf", elf(), "--iso", p.iso}, p.game, false, error);
     }
 
@@ -995,8 +978,8 @@ static void drawHeader(App &app, float W)
 
 static void drawTitle(float x, float y)
 {
-    ui::glowText(ImVec2(x, y), "Soulcalibur III", 52, ui::color::ink, 1.0f, true, 1.0f);
-    const float h = ui::measure("Soulcalibur III", 52, 1.0f).y;
+    ui::glowText(ImVec2(x, y), "Champions of Norrath", 52, ui::color::ink, 1.0f, true, 1.0f);
+    const float h = ui::measure("Champions of Norrath", 52, 1.0f).y;
     ui::glowText(ImVec2(x + S(2), y + h + S(2)), L("PC port, your own disc required", "Portage PC, votre propre disque requis"),
                  19, ui::color::inkDim, 1.2f, false, 0);
 }
@@ -1024,18 +1007,16 @@ static void drawWelcome(App &app, float inner)
 {
     heading(L("Welcome", "Bienvenue"));
     gap(4);
-    ui::textWrapped(L("This launcher turns your own copy of Soulcalibur III into a PC game. Nothing from the game "
-                      "comes with it: the game is built here, on your PC, from your disc.",
-                      "Ce lanceur transforme votre propre copie de Soulcalibur III en jeu PC. Rien du jeu n'est "
+    ui::textWrapped(L("This launcher turns your own copy of Champions of Norrath into a PC game. Nothing from the "
+                      "game comes with it: the game is built here, on your PC, from your disc.",
+                      "Ce lanceur transforme votre propre copie de Champions of Norrath en jeu PC. Rien du jeu n'est "
                       "fourni : le jeu est construit ici, sur votre PC, à partir de votre disque."),
                     19, ui::color::ink, 0.92f);
     gap(2);
-    ui::textWrapped(L("You need a disc image of the USA release (SLUS-21216), the European release (SCES-53312) or the "
-                      "Korean release (SCKA-20059): a .iso, or a .bin with its .cue. The Arcade Edition fan mod v1.20 "
-                      "works too. Discs of the other regions are not supported.",
-                      "Il vous faut une image disque de la version américaine (SLUS-21216), européenne (SCES-53312) ou "
-                      "coréenne (SCKA-20059) : un .iso, ou un .bin avec son .cue. Le mod Arcade Edition v1.20 fonctionne "
-                      "aussi. Les disques des autres régions ne sont pas pris en charge."),
+    ui::textWrapped(L("You need a disc image of the USA release (SLUS-20565): a .iso of the whole dual-layer DVD, "
+                      "both layers. Discs of the other regions are not supported.",
+                      "Il vous faut une image disque de la version américaine (SLUS-20565) : un .iso du DVD double "
+                      "couche entier, les deux couches. Les disques des autres régions ne sont pas pris en charge."),
                     19, ui::color::inkDim);
     gap(10);
     if (app.checking)
@@ -1097,7 +1078,7 @@ static void drawBuilding(App &app, float inner)
     const float colW = (inner - S(20)) / 2;
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     const float rowH = S(34);
-    const int perCol = 5;
+    const int perCol = 4;
     for (size_t i = 0; i < m.steps.size(); ++i)
     {
         const BuildStep &s = m.steps[i];
@@ -1197,26 +1178,25 @@ static void drawReady(App &app, float inner)
         dl->AddRect(k, ImVec2(k.x + S(38), k.y + S(30)), ui::rgba(ui::color::cross, 0.6f), S(7), 0, S(1));
         dl->AddText(ui::fonts.text, S(16), ImVec2(k.x + S(10), k.y + S(5)), ui::rgba(ui::color::cross), "F2");
         ImGui::SetCursorScreenPos(ImVec2(k.x + S(50), k.y + S(3)));
-        ui::text(L("In the game, F2 opens the settings: controls and video.",
-                   "En jeu, F2 ouvre les réglages : commandes et vidéo."),
+        ui::text(L("In the game, F2 opens the settings: controls, video and cheats.",
+                   "En jeu, F2 ouvre les réglages : commandes, vidéo et triches."),
                  18, ui::color::inkDim);
     }
     else
     {
         heading(app.cfg.buildPending ? L("Preparing was stopped", "La préparation a été interrompue")
                                      : L("Your disc is ready", "Votre disque est prêt"));
-        std::string line = std::string(app.europe()   ? L("European disc (SCES-53312)", "Disque européen (SCES-53312)")
-                                       : app.korea()  ? L("Korean disc (SCKA-20059)", "Disque coréen (SCKA-20059)")
-                                       : app.arcade() ? L("Arcade Edition v1.20 (fan mod)", "Arcade Edition v1.20 (mod)")
-                                                      : L("USA disc (SLUS-21216)", "Disque américain (SLUS-21216)")) +
+        std::string line = std::string(L("USA disc (SLUS-20565)", "Disque américain (SLUS-20565)")) +
                            "  \xC2\xB7  " + fileName(app.cfg.disc);
         ui::text(line.c_str(), 17, ui::color::good);
         gap(4);
         ui::textWrapped(app.cfg.buildPending
                             ? L("It continues where it left off.", "Elle reprend là où elle s'était arrêtée.")
-                            : L("The game is built once, from your disc. It takes a few minutes and about 10 GB of free space.",
+                            : L("The game is built once, from your disc. It takes a few minutes and about 1 GB of free "
+                                "space, 10 GB when the disc image is on another drive (the game keeps a copy of it).",
                                 "Le jeu est construit une seule fois, à partir de votre disque. Cela prend quelques minutes "
-                                "et environ 10 Go d'espace libre."),
+                                "et environ 1 Go d'espace libre, 10 Go si l'image disque est sur un autre disque (le jeu en "
+                                "garde une copie)."),
                         19, ui::color::ink, 0.92f);
         const double freeGb = plat::freeBytes(app.p.release) / 1073741824.0;
         if (freeGb > 0 && freeGb < 5)
@@ -1351,8 +1331,8 @@ static void drawSettings(App &app, float inner)
 {
     heading(L("Settings", "Réglages"));
     gap(2);
-    ui::textWrapped(L("Controls and video are in the game: press F2 while playing. Here, the window and textures the game opens with.",
-                      "Les commandes et la vidéo sont dans le jeu : appuyez sur F2 en jouant. Ici, la fenêtre "
+    ui::textWrapped(L("Controls, video and cheats are in the game: press F2 while playing. Here, the window and textures the game opens with.",
+                      "Les commandes, la vidéo et les triches sont dans le jeu : appuyez sur F2 en jouant. Ici, la fenêtre "
                       "et les textures avec lesquelles le jeu démarre."),
                     18, ui::color::inkDim);
     gap(10);
@@ -1380,7 +1360,7 @@ static void drawSettings(App &app, float inner)
     {
         char buf[96];
         if (w == 0)
-            std::snprintf(buf, sizeof(buf), L("Game default (640 \xC3\x97 448)", "Par défaut (640 \xC3\x97 448)"));
+            std::snprintf(buf, sizeof(buf), L("Game default (1280 \xC3\x97 960)", "Par défaut (1280 \xC3\x97 960)"));
         else
             std::snprintf(buf, sizeof(buf), "%d \xC3\x97 %d", w, h);
         return std::string(buf);
@@ -1445,10 +1425,10 @@ static void drawSettings(App &app, float inner)
     if (changed)
     {
         VideoConfig out = v;
-        if (out.width == 0) // the runner's own default size, written out
+        if (out.width == 0) // the game's own default size, written out
         {
-            out.width = 640;
-            out.height = 448;
+            out.width = 1280;
+            out.height = 960;
         }
         out.save(app.p.videoIni);
         app.video.exists = true;
@@ -1457,24 +1437,6 @@ static void drawSettings(App &app, float inner)
         ui::text(L("Saved. The game uses it the next time it starts.", "Enregistré. Le jeu l'utilisera au prochain démarrage."), 16,
                  ui::color::good);
     gap(12);
-    if (app.europe())
-    {
-        ui::text(L("Game language", "Langue du jeu"), 17, ui::color::inkFaint);
-        static const char *const codes[] = {"en", "fr", "de", "es", "it"};
-        static const char *const names[] = {"English##game", "Français##game", "Deutsch##game", "Español##game", "Italiano##game"};
-        const std::string current = app.cfg.gameLanguage.empty() ? plat::systemGameLanguage() : app.cfg.gameLanguage;
-        for (int i = 0; i < 5; ++i)
-        {
-            if (i)
-                ImGui::SameLine(0, S(8));
-            if (ui::pill(names[i], current == codes[i], 18))
-            {
-                app.cfg.gameLanguage = codes[i];
-                app.saveConfig();
-            }
-        }
-        gap(12);
-    }
     ui::text(L("Launcher", "Lanceur"), 17, ui::color::inkFaint);
     if (ui::pill("English##en", !g_fr, 18))
     {
@@ -1636,7 +1598,7 @@ static void drawFrame(App &app)
         plat::open(kSiteUrl);
     ImGui::SameLine(0, S(16));
     ImGui::SetCursorPosY(ImGui::GetCursorPosY() + S(2));
-    std::string ver = std::string("SoulCaliburIII_Recomp ") + kVersion;
+    std::string ver = std::string("ChampionsOfNorrath_Recomp ") + kVersion;
     if (*kCommit)
         ver += std::string("  \xC2\xB7  ") + std::string(kCommit).substr(0, 10);
     if (app.updates.get() == UpdateCheck::State::Available)
@@ -2262,7 +2224,7 @@ int main(int argc, char **argv)
             uiScale = static_cast<float>(std::atof(next().c_str()));
         else if (a == "--update-url") // a test: another address answering as GitHub's latest-release API
             updateUrl = next();
-        else if (a == "--download-prefix") // a test: another address serving <tag>/SoulCaliburIII_Recomp-<version>.zip
+        else if (a == "--download-prefix") // a test: another address serving <tag>/ChampionsOfNorrath_Recomp-<version>.zip
             downloadPrefix = next();
         else if (a == "--update-now") // a test: presses Update once the check finds a newer release
             updateNow = true;
@@ -2288,7 +2250,7 @@ int main(int argc, char **argv)
         std::string error;
         if (!app.startGame(error))
         {
-            plat::messageBox("SC3 Launcher", error);
+            plat::messageBox("CoN Launcher", error);
             return 4;
         }
         while (app.game.running())
@@ -2297,9 +2259,9 @@ int main(int argc, char **argv)
     }
 
     std::string error;
-    if (!win::open("SC3 Launcher", 1120, 760, uiScale, error))
+    if (!win::open("CoN Launcher", 1120, 760, uiScale, error))
     {
-        plat::messageBox("SC3 Launcher", error);
+        plat::messageBox("CoN Launcher", error);
         return 1;
     }
     win::setMinimumSize(static_cast<int>(980 * ui::scale), static_cast<int>(700 * ui::scale));

@@ -22,15 +22,13 @@ namespace plat
     std::string exeDirectory();
     // The command line's arguments (without the program), UTF-8.
     std::vector<std::string> arguments();
-    // The runner's user folder: PS2X_USER_DIR, else %APPDATA%\SoulCaliburIII_Recomp on Windows and
-    // $XDG_DATA_HOME/soulcalibur3_recomp (~/.local/share/...) on Linux, as the game resolves it (created).
+    // The game's user folder: PS2X_USER_DIR, else %APPDATA%\CoN_Recomp on Windows and $XDG_DATA_HOME/con_recomp
+    // (~/.local/share/...) on Linux, as the game resolves it (bozo/con_window.cpp's identity; created).
     std::string userDirectory();
     std::string getEnv(const char *name);
     void setEnv(const char *name, const std::string &value);
     // "fr" when the system's display language is French, else "en".
     std::string systemLanguage();
-    // The system's display language among the European disc's (en, fr, de, es, it), else "en".
-    std::string systemGameLanguage();
     // A program's full path, searched on the PATH; "" when absent.
     std::string findProgram(const std::string &name);
 

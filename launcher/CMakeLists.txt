@@ -1,10 +1,10 @@
 cmake_minimum_required(VERSION 3.21)
-project(SC3_Launcher LANGUAGES C CXX)
+project(CoN_Launcher LANGUAGES C CXX)
 
 # No C++ modules are used; keep GCC's module mapper out of relocatable kits with spaced/non-ASCII paths.
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
-# SC3 Launcher.exe (sc3-launcher on Linux): what a player double-clicks. It checks their disc image, runs
+# CoN Launcher.exe (con-launcher on Linux): what a player double-clicks. It checks their disc image, runs
 # scripts/con_build.py with the build kit's Python (the system's python3 on Linux), shows its progress, and starts the
 # game. Its own small project (the game's CMake needs the disc): SDL3 and Dear ImGui at the releases BozoEngine pins
 # (its runtime/CMakeLists.txt: the same archives and SHA-256), ImGui's own SDL3 and OpenGL 3 backends, BozoEngine's PNG
@@ -12,7 +12,7 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 # libgcc linked in, libcurl loaded when the update check runs.
 #
 #   cmake -S launcher -B build/launcher -G Ninja -DCMAKE_BUILD_TYPE=Release
-#   cmake --build build/launcher        -> build/launcher/SC3 Launcher.exe, or build/launcher/sc3-launcher
+#   cmake --build build/launcher        -> build/launcher/CoN Launcher.exe, or build/launcher/con-launcher
 #
 # Offline (the build kit): -DFETCHCONTENT_SOURCE_DIR_SDL3=<kit>/deps/sdl3-src -DFETCHCONTENT_SOURCE_DIR_IMGUI=<kit>/deps/
 # imgui-src and -DLAUNCHER_FONT_DIR=<dir with Exo2[wght].ttf and OFL.txt>.
@@ -90,13 +90,13 @@ endif()
 # windres does not like brackets in names.
 configure_file("${_font_dir}/Exo2[wght].ttf" "${_font_dir}/exo2.ttf" COPYONLY)
 
-# The icon: The Bozos' logo (TMB_Recomp's docs/branding/bozos_icon_1024.png), as a multi-size .ico (16 to 256 px).
-set(_icon "${CMAKE_CURRENT_SOURCE_DIR}/sc3.ico")
+# The icon: the port's (docs/branding/norrath_icon_256.png and norrath_icon_1024.png), as a multi-size .ico.
+set(_icon "${CMAKE_CURRENT_SOURCE_DIR}/../docs/branding/norrath.ico")
 
 # The release's version and source commit (scripts/make_release.py passes them): shown in the footer, compared with
 # GitHub's latest release by the update check, in the exe's version information. "dev" builds skip the check at start.
 set(LAUNCHER_VERSION "dev" CACHE STRING "The release version (scripts/make_release.py: the tag or --version)")
-set(LAUNCHER_COMMIT "" CACHE STRING "The SoulCaliburIII_Recomp commit the release is made from")
+set(LAUNCHER_COMMIT "" CACHE STRING "The ChampionsOfNorrath_Recomp commit the release is made from")
 if(NOT LAUNCHER_VERSION MATCHES "^[A-Za-z0-9._+-]+$" OR NOT LAUNCHER_COMMIT MATCHES "^[0-9a-f]*$")
     message(FATAL_ERROR "LAUNCHER_VERSION / LAUNCHER_COMMIT: unexpected characters")
 endif()
@@ -118,23 +118,23 @@ if(WIN32)
     set_source_files_properties("${CMAKE_BINARY_DIR}/launcher.rc" PROPERTIES OBJECT_DEPENDS "${_icon};${LAUNCHER_EXO2};${LAUNCHER_MANIFEST}")
     enable_language(RC)
 
-    add_executable(sc3_launcher WIN32 ${LAUNCHER_SOURCES} src/platform_win.cpp "${CMAKE_BINARY_DIR}/launcher.rc")
-    set_target_properties(sc3_launcher PROPERTIES OUTPUT_NAME "SC3 Launcher")
-    target_link_libraries(sc3_launcher PRIVATE launcher_imgui comdlg32 shell32 ole32 winhttp)
+    add_executable(con_launcher WIN32 ${LAUNCHER_SOURCES} src/platform_win.cpp "${CMAKE_BINARY_DIR}/launcher.rc")
+    set_target_properties(con_launcher PROPERTIES OUTPUT_NAME "CoN Launcher")
+    target_link_libraries(con_launcher PRIVATE launcher_imgui comdlg32 shell32 ole32 winhttp)
     if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
         # No DLL besides Windows' own: libstdc++, libgcc and winpthread linked in; no debug information.
-        target_link_options(sc3_launcher PRIVATE -static -s)
+        target_link_options(con_launcher PRIVATE -static -s)
     endif()
 else()
     # The font and its licence assembled into the executable (.incbin), read back by plat::resource.
-    add_executable(sc3_launcher ${LAUNCHER_SOURCES} src/platform_linux.cpp)
-    set_target_properties(sc3_launcher PROPERTIES OUTPUT_NAME "sc3-launcher")
+    add_executable(con_launcher ${LAUNCHER_SOURCES} src/platform_linux.cpp)
+    set_target_properties(con_launcher PROPERTIES OUTPUT_NAME "con-launcher")
     set_source_files_properties(src/platform_linux.cpp PROPERTIES
-        COMPILE_DEFINITIONS "SC3_EXO2_FILE=\"${LAUNCHER_EXO2}\";SC3_OFL_FILE=\"${LAUNCHER_OFL}\""
+        COMPILE_DEFINITIONS "LAUNCHER_EXO2_FILE=\"${LAUNCHER_EXO2}\";LAUNCHER_OFL_FILE=\"${LAUNCHER_OFL}\""
         OBJECT_DEPENDS "${LAUNCHER_EXO2};${LAUNCHER_OFL}")
     find_package(Threads REQUIRED)
-    target_link_libraries(sc3_launcher PRIVATE launcher_imgui Threads::Threads ${CMAKE_DL_LIBS})
-    target_link_options(sc3_launcher PRIVATE -static-libstdc++ -static-libgcc -s)
+    target_link_libraries(con_launcher PRIVATE launcher_imgui Threads::Threads ${CMAKE_DL_LIBS})
+    target_link_options(con_launcher PRIVATE -static-libstdc++ -static-libgcc -s)
 endif()
-target_include_directories(sc3_launcher PRIVATE "${LAUNCHER_BOZO_DIR}/runtime/include")
-target_compile_definitions(sc3_launcher PRIVATE SC3_VERSION="${LAUNCHER_VERSION}" SC3_COMMIT="${LAUNCHER_COMMIT}")
+target_include_directories(con_launcher PRIVATE "${LAUNCHER_BOZO_DIR}/runtime/include")
+target_compile_definitions(con_launcher PRIVATE CON_VERSION="${LAUNCHER_VERSION}" CON_COMMIT="${LAUNCHER_COMMIT}")

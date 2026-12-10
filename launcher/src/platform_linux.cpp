@@ -30,15 +30,15 @@
 
 extern "C"
 {
-    extern const unsigned char sc3_res_exo2[], sc3_res_exo2_end[];
-    extern const unsigned char sc3_res_ofl[], sc3_res_ofl_end[];
+    extern const unsigned char launcher_res_exo2[], launcher_res_exo2_end[];
+    extern const unsigned char launcher_res_ofl[], launcher_res_ofl_end[];
 }
 
-#define SC3_INCBIN(symbol, file)                                                                                       \
+#define LAUNCHER_INCBIN(symbol, file)                                                                                       \
     asm(".section .rodata\n.global " #symbol "\n.balign 16\n" #symbol ":\n.incbin \"" file "\"\n.global " #symbol      \
         "_end\n" #symbol "_end:\n.byte 0\n.previous\n")
-SC3_INCBIN(sc3_res_exo2, SC3_EXO2_FILE);
-SC3_INCBIN(sc3_res_ofl, SC3_OFL_FILE);
+LAUNCHER_INCBIN(launcher_res_exo2, LAUNCHER_EXO2_FILE);
+LAUNCHER_INCBIN(launcher_res_ofl, LAUNCHER_OFL_FILE);
 
 namespace plat
 {
@@ -162,9 +162,9 @@ namespace plat
         if (const std::string forced = getEnv("PS2X_USER_DIR"); !forced.empty())
             dir = forced;
         else if (const std::string data = getEnv("XDG_DATA_HOME"); !data.empty())
-            dir = std::filesystem::path(data) / "soulcalibur3_recomp";
+            dir = std::filesystem::path(data) / "con_recomp";
         else if (const std::string home = getEnv("HOME"); !home.empty())
-            dir = std::filesystem::path(home) / ".local" / "share" / "soulcalibur3_recomp";
+            dir = std::filesystem::path(home) / ".local" / "share" / "con_recomp";
         else
             dir = std::filesystem::path(exeDirectory()) / "user";
         std::error_code ec;
@@ -173,12 +173,6 @@ namespace plat
     }
 
     std::string systemLanguage() { return localeLanguage() == "fr" ? "fr" : "en"; }
-
-    std::string systemGameLanguage()
-    {
-        const std::string l = localeLanguage();
-        return l == "fr" || l == "de" || l == "es" || l == "it" ? l : "en";
-    }
 
     std::string findProgram(const std::string &name)
     {
@@ -231,7 +225,7 @@ namespace plat
             SDL_Delay(20);
         }
         if (result.file.empty() && !result.error.empty())
-            messageBox("SC3 Launcher", "No file dialog could open (" + result.error +
+            messageBox("CoN Launcher", "No file dialog could open (" + result.error +
                                            "). Install zenity or your desktop's xdg-desktop-portal, then try again.");
         return result.file;
     }
@@ -278,13 +272,13 @@ namespace plat
         size = 0;
         if (std::strcmp(name, "EXO2") == 0)
         {
-            size = static_cast<size_t>(sc3_res_exo2_end - sc3_res_exo2);
-            return sc3_res_exo2;
+            size = static_cast<size_t>(launcher_res_exo2_end - launcher_res_exo2);
+            return launcher_res_exo2;
         }
         if (std::strcmp(name, "OFL") == 0)
         {
-            size = static_cast<size_t>(sc3_res_ofl_end - sc3_res_ofl);
-            return sc3_res_ofl;
+            size = static_cast<size_t>(launcher_res_ofl_end - launcher_res_ofl);
+            return launcher_res_ofl;
         }
         return nullptr;
     }

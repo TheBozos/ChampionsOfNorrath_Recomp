@@ -97,7 +97,7 @@ namespace plat
         if (const std::string forced = getEnv("PS2X_USER_DIR"); !forced.empty())
             dir = path(forced);
         else if (const std::string appData = getEnv("APPDATA"); !appData.empty())
-            dir = path(appData) / L"SoulCaliburIII_Recomp";
+            dir = path(appData) / L"CoN_Recomp";
         else
             dir = path(exeDirectory()) / L"user";
         std::error_code ec;
@@ -108,18 +108,6 @@ namespace plat
     std::string systemLanguage()
     {
         return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_FRENCH ? "fr" : "en";
-    }
-
-    std::string systemGameLanguage()
-    {
-        switch (PRIMARYLANGID(GetUserDefaultUILanguage()))
-        {
-        case LANG_FRENCH: return "fr";
-        case LANG_GERMAN: return "de";
-        case LANG_SPANISH: return "es";
-        case LANG_ITALIAN: return "it";
-        default: return "en";
-        }
     }
 
     std::string findProgram(const std::string &name)

@@ -1,7 +1,7 @@
 #pragma once
 
 // The launcher's own settings (launcher.ini in the user folder) and the game's window settings (video.ini there, in
-// the format of the fork's ps2xRuntime/src/lib/ps2_video_settings.cpp: the runner reads it when its window opens).
+// the format of BozoEngine's runtime/app/video_settings.cpp: the game reads it when its window opens).
 
 #include <string>
 #include <utility>
@@ -10,8 +10,6 @@
 struct LauncherConfig
 {
     std::string disc;          // the disc image the player picked
-    std::string discRelease;   // "usa", "europe", "korea" or "arcade": the disc check's answer
-    std::string gameLanguage;  // the European disc's language: en, fr, de, es, it ("" = Windows' language)
     std::string language;      // "en", "fr" ("" = Windows' language)
     bool motion = true;        // the background's animation
     bool buildPending = false; // a build started and did not finish (resumes)
@@ -26,7 +24,7 @@ struct LauncherConfig
 
 struct VideoConfig
 {
-    // As ps2_video::Settings; mode "windowed", "fullscreen" or "borderless". width 0: the game's default size.
+    // As bozo::app::video::Settings; mode "windowed", "fullscreen" or "borderless". width 0: the game's default size.
     int width = 0, height = 0;
     std::string mode = "windowed";
     std::string renderScale = "1";
@@ -40,6 +38,6 @@ struct VideoConfig
     bool save(const std::string &file) const;
 };
 
-// The sizes the game's Video tab offers on this monitor (ps2_video::resolutions): common 4:3 and 16:9 ones that fit,
+// The sizes the game's Video tab offers on this monitor (bozo::app::video's resolutions): common 4:3 and 16:9 ones that fit,
 // and the monitor's own.
 std::vector<std::pair<int, int>> offeredResolutions(int monitorWidth, int monitorHeight);
