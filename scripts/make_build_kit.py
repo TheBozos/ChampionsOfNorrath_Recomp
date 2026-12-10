@@ -1,22 +1,24 @@
 #!/usr/bin/env python3
 """make_build_kit: assembles the build kit scripts/con_build.py uses on a PC with nothing installed (no MSYS2, git,
 network or Python): a compiler, CMake and Ninja, a minimal static FFmpeg, the libraries' sources (SDL3, Dear ImGui)
-and an embeddable Python. The game is built on BozoEngine, whose sources come with SoulCaliburIII_Recomp's (the release
+and an embeddable Python. The game is built on BozoEngine, whose sources come with ChampionsOfNorrath_Recomp's (the release
 cmake/bozo_engine.json pins, in BozoEngine/; a release's source/BozoEngine): its recompiler is built on the player's PC
 with the rest. Run once on the developer's PC (MSYS2 UCRT64 installed, network for the downloads); the kit is build
 output, never committed.
 
-  python scripts/make_build_kit.py --out D:/sc3_kit/kit [--downloads D:/sc3_kit/downloads] [--zip D:/sc3_kit/kit.zip]
+  python scripts/make_build_kit.py --out D:/con_kit/kit [--downloads D:/con_kit/downloads] [--zip D:/con_kit/kit.zip]
 
-The kit (con_build uses it when it sits in <SoulCaliburIII_Recomp>/kit or next to the SoulCaliburIII_Recomp folder, or with --kit <dir>):
+The kit (con_build uses it when it sits in <ChampionsOfNorrath_Recomp>/kit or next to the ChampionsOfNorrath_Recomp folder, or with
+--kit <dir>):
   ucrt64/      the toolchain: MSYS2 UCRT64's GCC, binutils, mingw-w64 headers and CRT, winpthreads, CMake and
                Ninja, the files those packages install minus what the build never touches (documentation,
                translations, the GCC plugin headers, lto1, gcov, the target-prefixed duplicates, binutils' own
                libraries, old / Store / API-set import libraries, the CMake GUI and tests), plus the DLLs the kept
                programs load. The folder keeps MSYS2's name: GCC finds its sysroot as <bin>/../../ucrt64.
   ffmpeg/      FFmpeg (official release tarball, pinned, SHA-256 checked) configured LGPL-only with nothing but what
-               SC3's movies need (bozo/port/sc3_movies.cpp): the MPEG program stream demuxer and the raw MPEG video, ADX
-               and AC-3 demuxers and parsers it probes an SFD's streams with, the MPEG-1/2 video and ADX decoders,
+               the movies need: the MPEG-1/2 video decoders (BozoEngine's libmpeg, runtime/libs/mpeg_ffmpeg.cpp), with
+               the MPEG program stream, raw MPEG video, ADX and AC-3 demuxers and parsers and the ADX decoder that
+               SoulCaliburIII_Recomp's kit has too (one pinned configuration for The Bozos' kits),
                avformat, avcodec, swresample, swscale and avutil, built static with the kit's compiler (configure in MSYS2's sh; the objects through Ninja, the list read
                from FFmpeg's Makefiles)
   deps/        <name>-src: the FetchContent sources BozoEngine's CMake files pin (the same release archives, the same
@@ -358,7 +360,7 @@ def fetch_package(entry, cache, repos):
         url = repo + entry['file']
         tmp = path + '.part'
         try:
-            req = urllib.request.Request(url, headers={'User-Agent': 'SoulCaliburIII_Recomp-make_build_kit'})
+            req = urllib.request.Request(url, headers={'User-Agent': 'ChampionsOfNorrath_Recomp-make_build_kit'})
             with urllib.request.urlopen(req, timeout=120) as r, open(tmp, 'wb') as f:
                 shutil.copyfileobj(r, f, 1 << 20)
         except Exception as e:  # noqa: BLE001 (the next mirror)
@@ -728,7 +730,7 @@ class Kit:
         for d in ('ucrt64', 'ffmpeg', 'deps', 'python', 'sources', 'licenses'):
             sizes[d] = dir_size(os.path.join(self.out, d))[0]
         manifest = {
-            'kit': 'SoulCaliburIII_Recomp build kit', 'kit_version': KIT_VERSION, 'engine': 'BozoEngine',
+            'kit': 'ChampionsOfNorrath_Recomp build kit', 'kit_version': KIT_VERSION, 'engine': 'BozoEngine',
             'made': time.strftime('%Y-%m-%d %H:%M:%S'), 'made_from': self.source_commit(),
             'layout': {
                 'ucrt64': 'the toolchain: GCC, binutils, mingw-w64, winpthreads, CMake, Ninja (MSYS2 UCRT64 '
@@ -1094,7 +1096,7 @@ STEPS = ['toolchain', 'python', 'deps', 'ffmpeg', 'manifest']
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Assembles the SoulCaliburIII_Recomp build kit (see the docstring).')
+    ap = argparse.ArgumentParser(description='Assembles the ChampionsOfNorrath_Recomp build kit (see the docstring).')
     ap.add_argument('--out', help='the kit folder to write (outside the repository, or under build/)')
     ap.add_argument('--msys', default='C:/msys64', help='the MSYS2 installation the toolchain comes from')
     ap.add_argument('--downloads', help='where the FFmpeg and Python downloads are kept (default: next to --out)')

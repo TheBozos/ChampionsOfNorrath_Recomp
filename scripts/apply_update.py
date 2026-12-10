@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """apply_update: installs a downloaded release over this one, for the launcher's Update button.
 
-  python -I scripts/apply_update.py --zip <SoulCaliburIII_Recomp-x.y.z.zip> --sha256 <its .sha256 file> --version x.y.z
+  python -I scripts/apply_update.py --zip <ChampionsOfNorrath_Recomp-x.y.z.zip> --sha256 <its .sha256 file> --version x.y.z
                                   --install <the release folder> [--keep-zip]
-  python3 -I scripts/apply_update.py --zip <SoulCaliburIII_Recomp-x.y.z-linux.tar.gz> ...       (the Linux release)
+  python3 -I scripts/apply_update.py --zip <ChampionsOfNorrath_Recomp-x.y.z-linux.tar.gz> ...       (the Linux release)
 
-Checks the zip's SHA-256 against the release's .sha256, checks every name in it (one top folder SoulCaliburIII_Recomp/, no
+Checks the zip's SHA-256 against the release's .sha256, checks every name in it (one top folder ChampionsOfNorrath_Recomp/, no
 absolute or parent paths, nothing under build/, game/ or update/, the launcher and source/release.ini of the version
 asked for), extracts it whole to <install>/update/staging, and only then moves its files over the release folder.
-A file in use (the launcher that started this, the kit's Python running it) is renamed to <name>.sc3-old first, as
+A file in use (the launcher that started this, the kit's Python running it) is renamed to <name>.con-old first, as
 Windows lets a running program's file be renamed but not replaced; those are listed in update/old_files.txt for the
 launcher to delete at its next start. The player's own folders (build/, game/) and saves (%APPDATA%) are never
 touched; con_build removes the source files a release no longer has (source/release_files.txt).
@@ -24,8 +24,8 @@ import sys
 import tarfile
 import zipfile
 
-TOP = 'SoulCaliburIII_Recomp/'  # scripts/make_release.py's TOP
-LAUNCHERS = {'zip': 'SC3 Launcher.exe', 'tar': 'sc3-launcher'}
+TOP = 'ChampionsOfNorrath_Recomp/'  # scripts/make_release.py's TOP
+LAUNCHERS = {'zip': 'CoN Launcher.exe', 'tar': 'con-launcher'}
 PROTECTED = ('build/', 'game/', 'update/')  # the player's build and game, and this update's own folder
 
 
@@ -104,7 +104,7 @@ def checked_names(archive, version):
             files.append((name, size, mode, rel))
     rels = {f[3] for f in files}
     if LAUNCHERS[archive.kind] not in rels or 'source/release.ini' not in rels:
-        raise UpdateError('this is not a SoulCaliburIII_Recomp release (no launcher or source/release.ini)')
+        raise UpdateError('this is not a ChampionsOfNorrath_Recomp release (no launcher or source/release.ini)')
     stamp = archive.read(TOP + 'source/release.ini').decode('utf-8', 'replace')
     found = ''
     for line in stamp.splitlines():
@@ -125,7 +125,7 @@ def remove_tree(path):
 
 
 def replace(src, dst, old_files):
-    """Moves src over dst; a dst in use is renamed aside first (<dst>.sc3-old, or .sc3-old2... if that one is too)."""
+    """Moves src over dst; a dst in use is renamed aside first (<dst>.con-old, or .con-old2... if that one is too)."""
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     try:
         os.replace(src, dst)
@@ -133,7 +133,7 @@ def replace(src, dst, old_files):
     except PermissionError:
         pass
     for n in range(1, 100):
-        aside = dst + ('.sc3-old' if n == 1 else '.sc3-old%d' % n)
+        aside = dst + ('.con-old' if n == 1 else '.con-old%d' % n)
         try:
             if os.path.exists(aside):
                 os.remove(aside)

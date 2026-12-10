@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""make_release: the player's download, from a commit of this repository: SoulCaliburIII_Recomp-<version>.zip (the game
-built on BozoEngine; its folder SoulCaliburIII_Recomp) with the launcher, the code and the build kit, its SHA-256, the
+"""make_release: the player's download, from a commit of this repository: ChampionsOfNorrath_Recomp-<version>.zip (the game
+built on BozoEngine; its folder ChampionsOfNorrath_Recomp) with the launcher, the code and the build kit, its SHA-256, the
 licences and the corresponding sources of what the kit redistributes.
 
-  python scripts/make_release.py --version 0.1.0 --kit D:/sc3_kit/kit --out D:/sc3_release [--with-sources]
-  python scripts/make_release.py --out D:/sc3_release --publish --dry-run       (the version from the commit's tag)
+  python scripts/make_release.py --version 0.1.0 --kit D:/con_kit/kit --out D:/con_release [--with-sources]
+  python scripts/make_release.py --out D:/con_release --publish --dry-run       (the version from the commit's tag)
 
 What it does, from <commit> (default HEAD; only committed files count, the working tree is never read):
   export     git archive of the commit -> source\\ (no .git, no build/, nothing generated), and the BozoEngine
@@ -12,14 +12,14 @@ What it does, from <commit> (default HEAD; only committed files count, the worki
              release's archive, SHA-256 checked); source\\release.ini stamps the version, the commit and the
              engine's. The tree is audited: no ELF, IRX, disc image, pack, generated code or disc file name may be in it.
   kit        the build kit (--kit <dir>: an existing one, hard-linked into the release; else assembled by
-             scripts/make_build_kit.py, which needs MSYS2 and the network): SC3's kit (SDL3 and ImGui sources, no
+             scripts/make_build_kit.py, which needs MSYS2 and the network): CoN's kit (SDL3 and ImGui sources, no
              prebuilt recompilers, FFmpeg with what the movies need). The pins of FFmpeg, Python, the library archives and the MSYS2
              packages are checked against the exported make_build_kit.py.
   launcher   launcher/ configured and built with the kit's toolchain alone (PATH = the kit and Windows), offline (the
              kit's SDL3 and ImGui, BozoEngine's PNG writer; the Exo 2 font from --font-dir or downloaded and SHA-256
              checked), with LAUNCHER_VERSION / LAUNCHER_COMMIT: the footer, the update check, the exe's version
              information.
-  licences   LICENSES\\: each component's licence files (SoulCaliburIII_Recomp's own code: MIT, the repository's LICENSE;
+  licences   LICENSES\\: each component's licence files (ChampionsOfNorrath_Recomp's own code: MIT, the repository's LICENSE;
              BozoEngine: MIT; the kit's components, the libraries and the launcher's font) and SOURCES.txt: every MSYS2
              package the kit holds files of, with its version and its source package on repo.msys2.org, FFmpeg's
              tarball, the libraries' repositories and commits.
@@ -28,14 +28,14 @@ What it does, from <commit> (default HEAD; only committed files count, the worki
              --allow-missing-changelog (test builds). CHANGELOG.md is shipped at the zip's top (the launcher's
              "What's new" reads it) and the section is the release notes' "What's new". recomplauncher.json (the
              commit's) is shipped at the top too, where RecompLauncher reads it.
-  zip        SoulCaliburIII_Recomp-<version>.zip (deflate, entries sorted, every timestamp the commit's), <zip>.sha256,
+  zip        ChampionsOfNorrath_Recomp-<version>.zip (deflate, entries sorted, every timestamp the commit's), <zip>.sha256,
              RELEASE_NOTES.md (the changelog section, the hashes, the source offer: the GitHub release's body). The
              zip's names are audited again.
 
   python scripts/make_release.py --check-changelog --version 0.1.0     the section, printed (exit 1 when missing)
-  python scripts/make_release.py --verify-zip <out>/SoulCaliburIII_Recomp-0.1.0.zip    names and contents audited once more
+  python scripts/make_release.py --verify-zip <out>/ChampionsOfNorrath_Recomp-0.1.0.zip    names and contents audited once more
   sources    --with-sources: the MSYS2 source packages (repo.msys2.org/mingw/sources only, cached in --downloads, their
-             SHA-256 recorded) and FFmpeg's tarball in SoulCaliburIII_Recomp-<version>-sources.zip (stored: they are compressed
+             SHA-256 recorded) and FFmpeg's tarball in ChampionsOfNorrath_Recomp-<version>-sources.zip (stored: they are compressed
              already), to attach to the same release: the GPL / LGPL corresponding source shipped alongside.
   publish    --publish: a DRAFT GitHub release (gh release create --draft) with the zips, their .sha256 and the notes;
              --dry-run prints the command only. Nothing is ever pushed; the owner reviews and publishes the draft.
@@ -59,10 +59,10 @@ import urllib.request
 import zipfile
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-REPO = 'TheBozos/SoulCaliburIII_Recomp'
+REPO = 'TheBozos/ChampionsOfNorrath_Recomp'
 ENGINE_REPO = 'TheBozos/BozoEngine'
 ENGINE_DIR = 'BozoEngine'  # the release cmake/bozo_engine.json pins
-NAME = 'SoulCaliburIII_Recomp'
+NAME = 'ChampionsOfNorrath_Recomp'
 # The zips are <NAME>-<version>(.zip, -sources.zip), the folder in them TOP.
 TOP = NAME
 # The Linux release: <NAME>-<version>-linux.tar.gz, the same top folder, the launcher built for Linux.
@@ -70,7 +70,7 @@ LINUX_SUFFIX = '-linux.tar.gz'
 # RecompLauncher's manifest (recomplauncher.com/sdk): at the repo's top, shipped at the archive's top.
 RECOMPLAUNCHER_JSON = 'recomplauncher.json'
 RECOMPLAUNCHER_DONE = b'"{install}/game/built_from.ini"'
-LINUX_LAUNCHER = 'sc3-launcher'
+LINUX_LAUNCHER = 'con-launcher'
 VERSION_RE = re.compile(r'^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$')
 MSYS2_SOURCES = 'https://repo.msys2.org/mingw/sources/'
 # The launcher's font (launcher/CMakeLists.txt pins the same commit and hash).
@@ -89,6 +89,7 @@ def release_manifest(manifest, version):
 
 # Nothing derived from the game may be in a release: file names and contents that would be.
 GAME_EXTENSIONS = ('.elf', '.irx', '.iso', '.bin', '.cue', '.img', '.mdf', '.nrg', '.chd', '.pack', '.pss', '.vag',
+                   '.tex', '.gob', '.vat', '.afs', '.olk',
                    '.str', '.vb', '.dat', '.cnf', '.mc2', '.ps2')
 DISC_NAME_RE = re.compile(r'(^|/)(SCUS|SLUS|SCES|SLES|SCKA)[_-][0-9]{3}\.?[0-9]{2}(\.[0-9]+)?$', re.I)
 # The folders the build makes (generated code, the disc's files, the game): never in the code or at the top. The
@@ -294,7 +295,7 @@ def download(url, dest, expect_sha256=None, allowed_prefix=None):
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     log('  downloading %s' % url)
     tmp = dest + '.part'
-    req = urllib.request.Request(url, headers={'User-Agent': 'SoulCaliburIII_Recomp-make_release'})
+    req = urllib.request.Request(url, headers={'User-Agent': 'ChampionsOfNorrath_Recomp-make_release'})
     with urllib.request.urlopen(req, timeout=60) as r, open(tmp, 'wb') as f:
         shutil.copyfileobj(r, f, 1 << 20)
     if expect_sha256 and sha256_file(tmp) != expect_sha256:
@@ -305,7 +306,7 @@ def download(url, dest, expect_sha256=None, allowed_prefix=None):
 
 
 def url_exists(url):
-    req = urllib.request.Request(url, method='HEAD', headers={'User-Agent': 'SoulCaliburIII_Recomp-make_release'})
+    req = urllib.request.Request(url, method='HEAD', headers={'User-Agent': 'ChampionsOfNorrath_Recomp-make_release'})
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return r.status == 200
@@ -416,13 +417,13 @@ class Release:
         run([cmake, '-DBOZO_ENGINE_DOWNLOADS=' + self.downloads, '-P',
              os.path.join(self.source, 'cmake', 'bozo_engine_fetch.cmake')])
         # The list of the source's files: con_build removes the ones a newer release unzipped over this one no longer
-        # has (CMake globs bozo/port/*.cpp: a deleted file left behind would still be compiled).
+        # has (CMake globs runtime/*.cpp: a deleted file left behind would still be compiled).
         files = sorted(os.path.relpath(os.path.join(d, n), self.source).replace('\\', '/')
                        for d, _s, names in os.walk(self.source) for n in names)
         files += ['release.ini', 'release_files.txt']
         write_text(os.path.join(self.source, 'release_files.txt'), '\n'.join(sorted(set(files))) + '\n')
         write_text(os.path.join(self.source, 'release.ini'),
-                   '# The SoulCaliburIII_Recomp release this folder is (scripts/make_release.py writes this file).\n'
+                   '# The ChampionsOfNorrath_Recomp release this folder is (scripts/make_release.py writes this file).\n'
                    'version = %s\ncommit = %s\nengine = BozoEngine\nengine_version = %s\ndate = %s\n'
                    % (self.version, self.commit, self.engine_version,
                       time.strftime('%Y-%m-%d', time.gmtime(self.commit_date))))
@@ -539,14 +540,14 @@ class Release:
              '-DLAUNCHER_VERSION=' + self.version, '-DLAUNCHER_COMMIT=' + self.commit] + self.rc_flags(),
             env=env, logfile=logf)
         run([b('cmake'), '--build', build, '-j', str(self.args.jobs)], env=env, logfile=logf)
-        exe = os.path.join(build, 'SC3 Launcher.exe')
+        exe = os.path.join(build, 'CoN Launcher.exe')
         imports = pe_imports_of(exe, os.path.join(self.source, 'tools'))
         local = [n for n in imports if os.path.isfile(os.path.join(kbin, n))]
         if local:
             raise ReleaseError('the launcher loads %s (it must be static)' % ', '.join(local))
-        shutil.copy2(exe, os.path.join(self.stage, 'SC3 Launcher.exe'))
+        shutil.copy2(exe, os.path.join(self.stage, 'CoN Launcher.exe'))
         self.launcher_fonts = os.path.join(build, 'fonts')
-        log('  SC3 Launcher.exe: %.1f MB, imports %s' % (os.path.getsize(exe) / 1e6, ', '.join(sorted(imports))))
+        log('  CoN Launcher.exe: %.1f MB, imports %s' % (os.path.getsize(exe) / 1e6, ', '.join(sorted(imports))))
 
     def rc_flags(self):
         """con_build's windres preprocessor flags (a path with spaces), from the exported source."""
@@ -568,9 +569,9 @@ class Release:
     def step_licenses(self):
         lic = os.path.join(self.stage, 'LICENSES')
         rmtree(lic)
-        # The code: SoulCaliburIII_Recomp's own files are MIT (the repository's LICENSE); BozoEngine, the recompiler and runtime
+        # The code: ChampionsOfNorrath_Recomp's own files are MIT (the repository's LICENSE); BozoEngine, the recompiler and runtime
         # in source\BozoEngine, is MIT too.
-        for name, src in (('SoulCaliburIII_Recomp', os.path.join(self.source, 'LICENSE')),
+        for name, src in (('ChampionsOfNorrath_Recomp', os.path.join(self.source, 'LICENSE')),
                           ('BozoEngine', os.path.join(self.source, ENGINE_DIR, 'LICENSE'))):
             if not os.path.isfile(src):
                 raise ReleaseError('%s has no LICENSE at this commit (%s)' % (name, src))
@@ -640,7 +641,7 @@ class Release:
         lines = [
             '%s: where the source of everything in this download is' % self.name,
             '',
-            'SoulCaliburIII_Recomp (source\\, this release\'s code; MIT, LICENSES\\SoulCaliburIII_Recomp)',
+            'ChampionsOfNorrath_Recomp (source\\, this release\'s code; MIT, LICENSES\\ChampionsOfNorrath_Recomp)',
             '  https://github.com/%s/tree/%s' % (REPO, self.commit),
             'BozoEngine, the recompiler and runtime the game is built on (source\\BozoEngine; MIT, LICENSES\\BozoEngine)',
             '  https://github.com/%s/releases/tag/v%s' % (ENGINE_REPO, self.engine_version),
@@ -813,7 +814,7 @@ class Release:
         if problems:
             raise ReleaseError('the release folder holds what looks like game data:\n  ' + '\n  '.join(problems[:20]))
         t = time.time()
-        # The folder in the zip is SoulCaliburIII_Recomp, not SoulCaliburIII_Recomp-<version>: a new release unzipped
+        # The folder in the zip is ChampionsOfNorrath_Recomp, not ChampionsOfNorrath_Recomp-<version>: a new release unzipped
         # where the last one was replaces it (and keeps build\ and game\, so Rebuild only does what changed).
         zip_dir(self.stage, self.zip, TOP, self.zip_time())
         # The names once more, as the zip has them.
@@ -831,8 +832,8 @@ class Release:
     def step_notes(self):
         sources = os.path.isfile(self.sources_zip + '.sha256')
         lines = [
-            '# SoulCaliburIII_Recomp %s' % self.version, '',
-            'Soulcalibur III (USA, Europe or Korea) as a native PC game, built on your PC from **your own disc**: nothing of the '
+            '# ChampionsOfNorrath_Recomp %s' % self.version, '',
+            'Champions of Norrath (USA) as a native PC game, built on your PC from **your own disc**: nothing of the '
             'game is in this download.', '',
             "## What's new", '', self.changelog_section.strip(), '',
             '## Download', '',
@@ -841,11 +842,11 @@ class Release:
             '   ```', '   %s' % self.zip_sha256.upper(), '   ```', '',
             'Requires Windows 10 version 1903 or newer (or Windows 11), a 64-bit CPU and OpenGL 3.3.', '',
             '2. Unzip it anywhere you like except Program Files, with about 15 GB free, and double-click '
-            '**SC3 Launcher.exe**. It is not signed: on *Windows protected your PC*, click **More info**, then '
+            '**CoN Launcher.exe**. It is not signed: on *Windows protected your PC*, click **More info**, then '
             '**Run anyway**.',
-            '3. Select your disc image (USA, SLUS-21216, Europe, SCES-53312, or Korea, SCKA-20059), **Prepare the game** '
-            '(once; the texture and model conversion and the compile take a while), **Play**.', '',
-            'Saves and settings are in `%APPDATA%\\SoulCaliburIII_Recomp`; they stay across updates.',
+            '3. Select your disc image (USA, SLUS-20565, the whole dual-layer DVD), **Prepare the game** '
+            '(once; the compile takes a while), **Play**.', '',
+            'Saves and settings are in `%APPDATA%\\CoN_Recomp`; they stay across updates.',
             '',
         ]
         linux = self.linux_archive()
@@ -879,8 +880,8 @@ class Release:
              % self.name) +
             ' For three years from this release we also provide it on request (GitHub issues).',
             '',
-            'Soulcalibur III © Bandai Namco Entertainment, developed by Namco. An unofficial fan project by The Bozos '
-            '(boubou666 & Arzaroth), not affiliated with or endorsed by them.', '']
+            'Champions of Norrath © Sony Online Entertainment, developed by Snowblind Studios. An unofficial fan project '
+            'by The Bozos (boubou666 & Arzaroth), not affiliated with or endorsed by them.', '']
         write_text(os.path.join(self.out, 'RELEASE_NOTES.md'), '\n'.join(lines))
         log('  RELEASE_NOTES.md (the changelog section for %s, the hashes, the source offer)' % self.version)
 
@@ -974,7 +975,7 @@ class Release:
 class LinuxRelease(Release):
     """--linux: <name>-linux.tar.gz, the Linux player's download. The same source/ as the zip's, a kit/ with only
     the libraries' sources (deps/: SDL3, Dear ImGui; the compiler, Python and FFmpeg are the system's), the launcher
-    built for Linux (sc3-launcher), the licences and a README. No GPL binary is redistributed: no sources zip."""
+    built for Linux (con-launcher), the licences and a README. No GPL binary is redistributed: no sources zip."""
 
     def __init__(self, args):
         super().__init__(args)
@@ -1049,7 +1050,7 @@ class LinuxRelease(Release):
     def step_licenses(self):
         lic = os.path.join(self.stage, 'LICENSES')
         rmtree(lic)
-        for name, src in (('SoulCaliburIII_Recomp', os.path.join(self.source, 'LICENSE')),
+        for name, src in (('ChampionsOfNorrath_Recomp', os.path.join(self.source, 'LICENSE')),
                           ('BozoEngine', os.path.join(self.source, ENGINE_DIR, 'LICENSE'))):
             if not os.path.isfile(src):
                 raise ReleaseError('%s has no LICENSE at this commit (%s)' % (name, src))
@@ -1171,9 +1172,9 @@ def linux_download_lines(name, digest):
         'audio development files). On Debian or Ubuntu:', '',
         '   ```', '   %s' % LINUX_APT, '   ```', '',
         '   The launcher names the packages for Fedora, Arch and openSUSE when one is missing.',
-        '3. `tar xzf %s%s`, then run `SoulCaliburIII_Recomp/%s`, select your disc image, **Prepare the game**, **Play**.'
+        '3. `tar xzf %s%s`, then run `ChampionsOfNorrath_Recomp/%s`, select your disc image, **Prepare the game**, **Play**.'
         % (name, LINUX_SUFFIX, LINUX_LAUNCHER), '',
-        'Saves and settings are in `~/.local/share/soulcalibur3_recomp`.', '']
+        'Saves and settings are in `~/.local/share/con_recomp`.', '']
 
 
 LINUX_APT = ('sudo apt install build-essential cmake ninja-build pkg-config python3 libavformat-dev libavcodec-dev '
@@ -1228,7 +1229,7 @@ def verify_zip(path, top=TOP):
                 problems.append('%s: an ELF file' % n)
             if len(head) >= 0x8006 and head[0x8001:0x8006] == b'CD001':
                 problems.append('%s: an ISO9660 volume' % n)
-        for need in ('SC3 Launcher.exe', 'README.txt', 'CHANGELOG.md', RECOMPLAUNCHER_JSON, 'LICENSES/SoulCaliburIII_Recomp/LICENSE',
+        for need in ('CoN Launcher.exe', 'README.txt', 'CHANGELOG.md', RECOMPLAUNCHER_JSON, 'LICENSES/ChampionsOfNorrath_Recomp/LICENSE',
                      'LICENSES/BozoEngine/LICENSE', 'source/release.ini', 'kit/kit_manifest.json',
                      'kit/python/python.exe', 'source/scripts/con_build.py', 'source/BozoEngine/CMakeLists.txt',
                      'kit/deps/sdl3-src/CMakeLists.txt', 'kit/deps/imgui-src/imgui.cpp'):
@@ -1244,7 +1245,7 @@ exec python3 "$@"
 '''
 
 LINUX_REQUIRED = (LINUX_LAUNCHER, 'README.txt', 'CHANGELOG.md', RECOMPLAUNCHER_JSON, 'kit/python3',
-                  'LICENSES/SoulCaliburIII_Recomp/LICENSE',
+                  'LICENSES/ChampionsOfNorrath_Recomp/LICENSE',
                   'LICENSES/BozoEngine/LICENSE', 'source/release.ini', 'kit/kit_manifest.json',
                   'source/scripts/con_build.py', 'source/BozoEngine/CMakeLists.txt', 'kit/deps/sdl3-src/CMakeLists.txt',
                   'kit/deps/imgui-src/imgui.cpp')
@@ -1325,7 +1326,7 @@ def licence_files_in_source_package(path):
 
 LICENSES_README = """{name}: licences
 
-SoulCaliburIII_Recomp\\LICENSE    SoulCaliburIII_Recomp's own code in source\\ (MIT)
+ChampionsOfNorrath_Recomp\\LICENSE    ChampionsOfNorrath_Recomp's own code in source\\ (MIT)
 BozoEngine\\LICENSE    BozoEngine, the recompiler and runtime in source\\BozoEngine (MIT)
 kit\\                 the build kit's components: toolchain\\<MSYS2 package> (GCC, binutils, mingw-w64,
                       winpthreads, CMake, Ninja and the DLLs they load), ffmpeg\\, python\\
@@ -1333,20 +1334,19 @@ libraries\\            the libraries compiled into the game and the launcher (SD
 launcher-font-exo2\\   the launcher's font, Exo 2 (SIL Open Font License 1.1)
 SOURCES.txt           where the source of every component is, with the exact MSYS2 source packages
 
-Soulcalibur III is (c) Bandai Namco Entertainment. Nothing of the game is in this download.
+Champions of Norrath is (c) Sony Online Entertainment. Nothing of the game is in this download.
 """
 
-PLAYER_README = """Soulcalibur III - PC port ({name})
+PLAYER_README = """Champions of Norrath - PC port ({name})
 by The Bozos (boubou666 & Arzaroth)
 
 [English]
 
 What this is
-  A native PC version of Soulcalibur III (PS2), built on your own PC from YOUR OWN disc.
+  A native PC version of Champions of Norrath (PS2), built on your own PC from YOUR OWN disc.
   Nothing of the game is in this download: no game files, no code taken from the game.
   Requires Windows 10 version 1903 or newer (or Windows 11), a 64-bit CPU and OpenGL 3.3.
-  You need a disc image of the USA release (SLUS-21216), the European one (SCES-53312) or the Korean one (SCKA-20059):
-  a .iso, or a .bin with its .cue.
+  You need a disc image of the USA release (SLUS-20565): a .iso of the whole dual-layer DVD, both layers.
   Discs of the other regions are not supported.
 
 Before you start: check the download
@@ -1356,20 +1356,17 @@ Before you start: check the download
 
 Install
   1. Unzip the whole zip anywhere you like, with about 15 GB free, for example into D:\\Games: that makes
-     D:\\Games\\SoulCaliburIII_Recomp. Not in "Program Files" (the launcher writes the game next to itself).
-     Keep the folders together: SC3 Launcher.exe, source\\ and kit\\.
-  2. Double-click "SC3 Launcher.exe". It is not signed, so Windows may show
+     D:\\Games\\ChampionsOfNorrath_Recomp. Not in "Program Files" (the launcher writes the game next to itself).
+     Keep the folders together: CoN Launcher.exe, source\\ and kit\\.
+  2. Double-click "CoN Launcher.exe". It is not signed, so Windows may show
      "Windows protected your PC": click "More info", then "Run anyway".
-  3. Click "Select your disc image..." and pick your disc image. With the European disc, the settings choose the game's language.
-  4. Click "Prepare the game". It takes a while, once (converting the textures and models, then compiling).
-     You can stop it; it continues later.
-  5. Click "Play". In the game, F2 opens the settings (controls, video).
-
-Game speed
-  The game updates at 60 Hz; movies keep their original cadence.
+  3. Click "Select your disc image..." and pick your disc image.
+  4. Click "Prepare the game". It takes a while, once (compiling the game's code). You can stop it; it continues
+     later. The game keeps your disc image as game\\disc.iso: a link when it is on the same drive, else a copy.
+  5. Click "Play". In the game, F2 opens the settings (controls, video, cheats).
 
 Your saves and settings
-  %APPDATA%\\SoulCaliburIII_Recomp (the launcher's Maintenance tab opens it). They stay when you update.
+  %APPDATA%\\CoN_Recomp (the launcher's Maintenance tab opens it). They stay when you update.
 
 Updates
   The launcher tells you when a new version is out (Settings: turn that check off; it only asks GitHub
@@ -1378,7 +1375,7 @@ Updates
   is built again. Your saves stay.
 
 Uninstall
-  Delete this folder. Your saves and settings are in %APPDATA%\\SoulCaliburIII_Recomp: delete it too to remove everything.
+  Delete this folder. Your saves and settings are in %APPDATA%\\CoN_Recomp: delete it too to remove everything.
 
 Help
   https://github.com/{repo}/issues
@@ -1386,17 +1383,17 @@ Help
 
 Licences and source code: LICENSES\\ (SOURCES.txt says where every source is). Our code is MIT, and so is
 BozoEngine, the recompiler and runtime it is built on.
-Soulcalibur III (c) Bandai Namco Entertainment, developed by Namco.
+Champions of Norrath (c) Sony Online Entertainment, developed by Snowblind Studios.
 An unofficial fan project, not affiliated with or endorsed by them.
 
 [Français]
 
 De quoi s'agit-il
-  Une version PC native de Soulcalibur III (PS2), construite sur votre PC à partir de VOTRE PROPRE disque.
+  Une version PC native de Champions of Norrath (PS2), construite sur votre PC à partir de VOTRE PROPRE disque.
   Rien du jeu n'est dans ce téléchargement : aucun fichier du jeu, aucun code issu du jeu.
   Nécessite Windows 10 version 1903 ou ultérieure (ou Windows 11), un processeur 64 bits et OpenGL 3.3.
-  Il vous faut une image disque de la version américaine (SLUS-21216), européenne (SCES-53312) ou coréenne (SCKA-20059) :
-  un .iso, ou un .bin avec son .cue.
+  Il vous faut une image disque de la version américaine (SLUS-20565) : un .iso du DVD double couche entier, les deux
+  couches.
   Les disques des autres régions ne sont pas pris en charge.
 
 Avant de commencer : vérifiez le téléchargement
@@ -1406,20 +1403,18 @@ Avant de commencer : vérifiez le téléchargement
 
 Installation
   1. Décompressez tout le zip où vous voulez, avec environ 15 Go libres, par exemple dans D:\\Jeux : cela donne
-     D:\\Jeux\\SoulCaliburIII_Recomp. Pas dans « Program Files » (le lanceur écrit le jeu à côté de lui).
-     Gardez les dossiers ensemble : SC3 Launcher.exe, source\\ et kit\\.
-  2. Double-cliquez sur « SC3 Launcher.exe ». Il n'est pas signé : si Windows affiche
+     D:\\Jeux\\ChampionsOfNorrath_Recomp. Pas dans « Program Files » (le lanceur écrit le jeu à côté de lui).
+     Gardez les dossiers ensemble : CoN Launcher.exe, source\\ et kit\\.
+  2. Double-cliquez sur « CoN Launcher.exe ». Il n'est pas signé : si Windows affiche
      « Windows a protégé votre ordinateur », cliquez sur « Informations complémentaires », puis « Exécuter quand même ».
-  3. Cliquez sur « Choisir votre image disque... » et choisissez votre image disque. Avec le disque européen, les réglages choisissent la langue du jeu.
-  4. Cliquez sur « Préparer le jeu ». Cela prend un moment, une seule fois (conversion des textures et modèles, puis
-     compilation). Vous pouvez l'arrêter ; la suite reprendra.
-  5. Cliquez sur « Jouer ». En jeu, F2 ouvre les réglages (commandes, vidéo).
-
-Vitesse
-  Le jeu tourne à 60 Hz ; les vidéos conservent leur cadence d'origine.
+  3. Cliquez sur « Choisir votre image disque... » et choisissez votre image disque.
+  4. Cliquez sur « Préparer le jeu ». Cela prend un moment, une seule fois (compilation du code du jeu). Vous pouvez
+     l'arrêter ; la suite reprendra. Le jeu garde votre image disque en game\\disc.iso : un lien si elle est sur le même
+     disque, sinon une copie.
+  5. Cliquez sur « Jouer ». En jeu, F2 ouvre les réglages (commandes, vidéo, triches).
 
 Vos sauvegardes et réglages
-  %APPDATA%\\SoulCaliburIII_Recomp (l'onglet Maintenance du lanceur l'ouvre). Ils restent lors d'une mise à jour.
+  %APPDATA%\\CoN_Recomp (l'onglet Maintenance du lanceur l'ouvre). Ils restent lors d'une mise à jour.
 
 Mises à jour
   Le lanceur vous prévient quand une nouvelle version sort (Réglages : désactivez cette vérification ; elle demande
@@ -1428,7 +1423,7 @@ Mises à jour
   lanceur : seul ce qui a changé est refait. Vos sauvegardes restent.
 
 Désinstallation
-  Supprimez ce dossier. Vos sauvegardes et réglages sont dans %APPDATA%\\SoulCaliburIII_Recomp : supprimez-le aussi pour tout enlever.
+  Supprimez ce dossier. Vos sauvegardes et réglages sont dans %APPDATA%\\CoN_Recomp : supprimez-le aussi pour tout enlever.
 
 Aide
   https://github.com/{repo}/issues
@@ -1436,7 +1431,7 @@ Aide
 
 Licences et code source : LICENSES\\ (SOURCES.txt indique où se trouve chaque source). Notre code est sous
 licence MIT, tout comme BozoEngine, le recompilateur et le moteur sur lesquels il repose.
-Soulcalibur III (c) Bandai Namco Entertainment, développé par Namco.
+Champions of Norrath (c) Sony Online Entertainment, développé par Snowblind Studios.
 Un projet de fans non officiel, ni affilié ni approuvé par eux.
 
 Version {version}
@@ -1444,25 +1439,24 @@ Version {version}
 
 LINUX_LICENSES_README = """{name} (Linux): licences
 
-SoulCaliburIII_Recomp/LICENSE   SoulCaliburIII_Recomp's own code in source/ (MIT)
+ChampionsOfNorrath_Recomp/LICENSE   ChampionsOfNorrath_Recomp's own code in source/ (MIT)
 BozoEngine/LICENSE              BozoEngine, the recompiler and runtime in source/BozoEngine (MIT)
 libraries/                      the libraries compiled into the game and the launcher (SDL3, Dear ImGui), their
                                 sources in kit/deps
 launcher-font-exo2/             the launcher's font, Exo 2 (SIL Open Font License 1.1)
 
 No GPL program is redistributed: the compiler, Python and FFmpeg are your system's.
-Soulcalibur III is (c) Bandai Namco Entertainment. Nothing of the game is in this download.
+Champions of Norrath is (c) Sony Online Entertainment. Nothing of the game is in this download.
 """
 
-LINUX_README = """Soulcalibur III - PC port ({name}, Linux)
+LINUX_README = """Champions of Norrath - PC port ({name}, Linux)
 by The Bozos (boubou666 & Arzaroth)
 
 What this is
-  A native PC version of Soulcalibur III (PS2), built on your own PC from YOUR OWN disc.
+  A native PC version of Champions of Norrath (PS2), built on your own PC from YOUR OWN disc.
   Nothing of the game is in this download: no game files, no code taken from the game.
   Requires a 64-bit Linux with X11 or Wayland and OpenGL 3.3.
-  You need a disc image of the USA release (SLUS-21216), the European one (SCES-53312) or the Korean one (SCKA-20059):
-  a .iso, or a .bin with its .cue.
+  You need a disc image of the USA release (SLUS-20565): a .iso of the whole dual-layer DVD, both layers.
   Discs of the other regions are not supported.
 
 Before you start: check the download
@@ -1480,32 +1474,32 @@ What the build needs
   The disc picker uses your desktop's file dialog (xdg-desktop-portal) or zenity.
 
 Install
-  1. tar xzf {archive} wherever you like, with about 15 GB free: that makes SoulCaliburIII_Recomp/.
-     Keep the folders together: sc3-launcher, source/ and kit/.
-  2. Run SoulCaliburIII_Recomp/sc3-launcher.
-  3. Click "Select your disc image..." and pick your disc image. With the European disc, the settings choose the game's language.
-  4. Click "Prepare the game". It takes a while, once (converting the textures and models, then compiling).
-     You can stop it; it continues later.
-  5. Click "Play". In the game, F2 opens the settings (controls, video).
+  1. tar xzf {archive} wherever you like, with about 15 GB free: that makes ChampionsOfNorrath_Recomp/.
+     Keep the folders together: con-launcher, source/ and kit/.
+  2. Run ChampionsOfNorrath_Recomp/con-launcher.
+  3. Click "Select your disc image..." and pick your disc image.
+  4. Click "Prepare the game". It takes a while, once (compiling the game's code). You can stop it; it continues
+     later. The game keeps your disc image as game/disc.iso: a link when it is on the same drive, else a copy.
+  5. Click "Play". In the game, F2 opens the settings (controls, video, cheats).
   Without the launcher: python3 source/scripts/con_build.py --disc <your image> --out build --game game, then
-  game/play_sc3.sh.
+  game/play_con.sh.
 
 Your saves and settings
-  ~/.local/share/soulcalibur3_recomp (the launcher's Maintenance tab opens it). They stay when you update.
+  ~/.local/share/con_recomp (the launcher's Maintenance tab opens it). They stay when you update.
 
 Updates
   The launcher tells you when a new version is out, and its Update button installs it. Or extract the new archive
   where you extracted this one and click "Rebuild now": only what changed is built again. Your saves stay.
 
 Uninstall
-  Delete this folder, and ~/.local/share/soulcalibur3_recomp to remove your saves and settings too.
+  Delete this folder, and ~/.local/share/con_recomp to remove your saves and settings too.
 
 Help
   https://github.com/{repo}/issues
   When preparing fails, the launcher's "Copy details" button copies what we need to know.
 
 Licences and source code: LICENSES/. Our code is MIT, and so is BozoEngine, the recompiler and runtime it is built on.
-Soulcalibur III (c) Bandai Namco Entertainment, developed by Namco.
+Champions of Norrath (c) Sony Online Entertainment, developed by Snowblind Studios.
 An unofficial fan project, not affiliated with or endorsed by them.
 
 Version {version}
@@ -1513,7 +1507,7 @@ Version {version}
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Makes the SoulCaliburIII_Recomp release zip (see the docstring).')
+    ap = argparse.ArgumentParser(description='Makes the ChampionsOfNorrath_Recomp release zip (see the docstring).')
     ap.add_argument('--version', help='MAJOR.MINOR.PATCH[-pre] (default: the commit\'s tag, v stripped)')
     ap.add_argument('--commit', help='the commit to release (default HEAD); only committed files count')
     ap.add_argument('--out', help='the folder for the zips and the work (outside the repository)')

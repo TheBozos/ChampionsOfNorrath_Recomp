@@ -1,36 +1,33 @@
 #!/usr/bin/env python3
-"""con_build: from the player's own Soulcalibur III disc (USA, SLUS-21216, Europe, SCES-53312, or Korea, SCKA-20059, or
-the Arcade Edition fan mod v1.20) to a game folder that runs, in one command. Nothing derived from the game is distributed: the disc's files, the generated
-code, the packs and the executable are all made here, on the player's PC. The game is built on BozoEngine (in BozoEngine/, the release
-cmake/bozo_engine.json pins; --engine <dir> for another tree).
+"""con_build: from the player's own Champions of Norrath disc (USA, SLUS-20565, the dual-layer DVD) to a game folder that
+runs, in one command. Nothing derived from the game is distributed: the disc's files, the generated code and the
+executable are all made here, on the player's PC; the textures are decoded from the disc image while the game runs. The
+game is built on BozoEngine (in BozoEngine/, the release cmake/bozo_engine.json pins; --engine <dir> for another tree).
 
-  python scripts/con_build.py --disc "Soulcalibur III (USA).iso" --out D:/SC3
-  python scripts/con_build.py --disc D:/SC3/disc_files --out D:/SC3          (an extracted disc folder, its .iso beside it)
+  python scripts/con_build.py --disc "Champions of Norrath (USA).iso" --out D:/CoN
+  python scripts/con_build.py --disc D:/CoN/disc_files --out D:/CoN          (an extracted disc folder, its .iso beside it)
 
 Steps (each skipped when an earlier run finished it with the same inputs; --redo <step> runs it and the ones after
 again; within a step CMake and Ninja rebuild only what changed):
-  verify     the disc image or folder: ISO9660 (.iso, .bin/.cue), SYSTEM.CNF's boot file (SLUS_212.16, SCES_533.12 or SCKA_200.59), its SHA-1
-             (the release: the Arcade Edition mod boots a SLUS_212.16 of its own)
-  extract    the files the build reads into <out>/disc: the boot ELF, ROOT.OLK (the packs' input) and the three sound
-             modules IRX/CRI_ADXI.IRX, NUSOUND.IRX, SDRDRV.IRX (translated at build time), no outside tool (BozoEngine's tools/native_pack/ps2_disc.py); and the image itself as <game>/disc.iso (the
-             game reads the disc from it): a hard link to the .iso on the same drive, else a copy (a .bin / .cue
-             converted)
-  configure  cmake (Ninja) of SC3 on BozoEngine (cmake/bozo.cmake): SDL3 and Dear ImGui from the kit's
+  verify     the disc image or folder: ISO9660 (.iso, .bin/.cue; both layers of the DVD), SYSTEM.CNF's boot file
+             SLUS_205.65, its SHA-1
+  extract    the files the build reads into <out>/disc: the boot ELF and the three sound modules BG/0MOD/LIBSD.IRX,
+             SDRDRV.IRX and HELLO.IRX (translated at build time), no outside tool (BozoEngine's
+             tools/native_pack/ps2_disc.py); and the image itself as <game>/disc.iso (the game reads its data from it):
+             a hard link to the .iso on the same drive, else a copy (a .bin / .cue converted)
+  configure  cmake (Ninja) of CoN on BozoEngine (cmake/bozo.cmake, CON_WINDOW): SDL3 and Dear ImGui from the kit's
              deps/, FFmpeg (the movies) from the kit's ffmpeg/
   tools      BozoEngine's recompiler and externals writer (bozo-recomp, bozo-externals), built from its sources
-  recompile  the externals list (the ELF's library symbols named by recomp/sc3_symbols.txt, recomp/pal/'s or recomp/kor/'s, SC3's overrides,
-             recomp/sc3_stubs.txt) and bozo-recomp -> <out>/build/sc3_gen
-  packs      the texture, mesh and 2D packs (scripts/sc3_texture_pack.py, sc3_mesh_pack.py, sc3_2d_pack.py on
-             BozoEngine's tools/native_pack) -> <out>/build/packs
-  compile    the game (sc3: SDL3, OpenGL 3.3) with its sound modules
-  stage      <game>: sc3.exe, the boot ELF, sc3_symbols.txt, packs/, disc.iso, "Play SC3.cmd"
+  recompile  the externals list (CoN's overrides in runtime/, recomp/con_stubs.txt) and bozo-recomp -> <out>/build/con_gen
+  compile    the game (con, norrath.exe on Windows: SDL3, OpenGL 3.3) with its sound modules
+  stage      <game>: the game, SLUS_205.65, disc.iso, "Play CoN.cmd" (play_con.sh on Linux)
 
 The build kit (scripts/make_build_kit.py): a folder with kit_manifest.json, the compiler (ucrt64/), a minimal static
 FFmpeg (ffmpeg/), the libraries' sources (deps/: SDL3, Dear ImGui) and an embeddable Python. Used when it sits in
-<SoulCaliburIII_Recomp>/kit or next to the SoulCaliburIII_Recomp folder (<parent>/kit), or with --kit <dir> (--no-kit: not used). With it
-nothing else is needed (no MSYS2, git, network or installed Python), and the game is the player's build: statically
-linked (no DLL), FFmpeg from the kit.
-  kit/python/python.exe -I scripts/con_build.py --disc "Soulcalibur III (USA).iso" --out D:/SC3
+<ChampionsOfNorrath_Recomp>/kit or next to the ChampionsOfNorrath_Recomp folder (<parent>/kit), or with --kit <dir>
+(--no-kit: not used). With it nothing else is needed (no MSYS2, git, network or installed Python), and the game is the
+player's build: statically linked (no DLL), FFmpeg from the kit.
+  kit/python/python.exe -I scripts/con_build.py --disc "Champions of Norrath (USA).iso" --out D:/CoN
 The Linux release's kit has deps/ only: the compiler, Python and FFmpeg are the system's. On Linux the build first
 checks for GCC, CMake, Ninja, pkg-config and the FFmpeg, X11 or Wayland, OpenGL and audio development files, and names
 the packages to install (ERROR verify) when one is missing.
@@ -40,16 +37,16 @@ C:/msys64/ucrt64), else the PATH, else C:/msys64/ucrt64; FFmpeg through pkg-conf
 (pinned URLs and SHA-256) unless --fetch-cache <dir> holds sdl3-src and imgui-src. --toolchain and --fetch-cache also
 override the kit's.
 
---game <dir> stages the game somewhere else than <out>/SC3 (the launcher: <release>/game). --check only checks the disc
-(no work folder): OK <message>, or ERROR verify <message> and exit code 1.
-Every successful run writes <game>/built_from.ini: the release stamp (<SoulCaliburIII_Recomp>/release.ini, from
+--game <dir> stages the game somewhere else than <out>/game (the launcher: <release>/game). --check only checks the
+disc (no work folder): OK <message>, or ERROR verify <message> and exit code 1.
+Every successful run writes <game>/built_from.ini: the release stamp (<ChampionsOfNorrath_Recomp>/release.ini, from
 scripts/make_release.py) of the code the game was built from; the launcher offers Rebuild when the source's differs.
 In a release, every run first dates now the source and kit deps/ files that changed since the last one (the zip dates
 them at the commit, maybe before the last build) and gives the others back their time: <out>/source_times.json.
 
 Output for a launcher, one line each on stdout (everything else goes to <out>/logs/<step>.log):
   PROGRESS <step> <i>/<n> <message>     a step starts
-  PERCENT <step> <0-100>                within a long step (extract, packs, compile)
+  PERCENT <step> <0-100>                within a long step (extract, compile)
   SKIP <step> <i>/<n>                   finished by an earlier run
   DONE <step> <i>/<n> <seconds>
   ERROR <step> <message>                then exit code 1
@@ -93,18 +90,15 @@ def configure_gcc_paths(env, compiler_bin):
 ENGINE = os.path.join(ROOT, 'BozoEngine')  # --engine replaces it
 ps2_disc = None  # BozoEngine's tools/native_pack/ps2_disc.py, imported by load_engine()
 
-Release = collections.namedtuple('Release', 'boot sha1 what recomp')
+Release = collections.namedtuple('Release', 'boot sha1 what')
 RELEASES = (
-    Release('SLUS_212.16', '9bbb67a70137052931bc245855eedeee6bbe5b49', 'USA disc (SLUS-21216)', 'recomp'),
-    Release('SCES_533.12', '8c79c1db3395e72ada118860433de6638ccf9401', 'European disc (SCES-53312)', os.path.join('recomp', 'pal')),
-    Release('SCKA_200.59', 'b9f3958b154d468105d3351e62057634645cec2a', 'Korean disc (SCKA-20059)', os.path.join('recomp', 'kor')),
-    Release('SLUS_212.16', '0c7e6998157f697f47a5d239869f21d80ee01663', 'Arcade Edition v1.20 (SLUS-21216, a fan mod)', 'recomp'),
+    Release('SLUS_205.65', '89fc400cf533d3eacca4264c8c315ad30d9fd735', 'USA disc (SLUS-20565)'),
 )
-SUPPORTED = ('the USA disc (SLUS-21216), the European disc (SCES-53312), the Korean disc (SCKA-20059) or the Arcade '
-             'Edition fan mod v1.20')
-# The disc's files the build reads besides the ELF: the packs' input and the sound modules (cmake/sc3_audio.cmake).
-DISC_FILES = ('ROOT.OLK', 'IRX/CRI_ADXI.IRX', 'IRX/NUSOUND.IRX', 'IRX/SDRDRV.IRX')
-STEPS = ['verify', 'extract', 'configure', 'tools', 'recompile', 'packs', 'compile', 'stage']
+SUPPORTED = 'the USA disc (SLUS-20565)'
+# The disc's files the build reads besides the ELF: the sound modules (cmake/bozo.cmake, CON_IRX_DIR).
+IRX_DIR = 'BG/0MOD'
+DISC_FILES = tuple('%s/%s.IRX' % (IRX_DIR, m) for m in ('LIBSD', 'SDRDRV', 'HELLO'))
+STEPS = ['verify', 'extract', 'configure', 'tools', 'recompile', 'compile', 'stage']
 
 
 def boots():
@@ -118,16 +112,13 @@ def release_of(boot, sha1=None):
 
 # FetchContent sources (BozoEngine's runtime/CMakeLists.txt): <name>-src in the kit's deps/.
 FETCH_NAMES = ['sdl3', 'imgui']
-GAME_EXE = 'sc3'
+GAME_TARGET = 'con'
+GAME_EXE = 'norrath' if os.name == 'nt' else 'con'  # CON is a reserved file name on Windows
 EXE = '.exe' if os.name == 'nt' else ''
 KIT_MANIFEST = 'kit_manifest.json'
-RECOMP_INPUTS = ('sc3_stubs.txt', 'sc3_symbols.txt', 'sc3_entries.txt', 'sc3_patches.txt')
-PACK_SCRIPTS = ('sc3_texture_pack.py', 'sc3_mesh_pack.py', 'sc3_2d_pack.py')
-PACK_FILES = ('sc3_textures.pack', 'sc3_textures.keys', 'sc3_meshes.pack', 'sc3_meshes.leaves', 'sc3_2d.pack',
-              'sc3_2d.leaves', 'sc3_2d_textures.pack')
-PLAY_CMD = 'Play SC3.cmd'
-PLAY_SH = 'play_sc3.sh'
-BOOT_COPY = 'sc3_boot.elf'  # <game>/ the boot ELF under a region-free name (recomplauncher.json's --elf)
+RECOMP_INPUTS = ('con_stubs.txt',)
+PLAY_CMD = 'Play CoN.cmd'
+PLAY_SH = 'play_con.sh'
 
 
 class BuildError(Exception):
@@ -137,8 +128,7 @@ class BuildError(Exception):
 # --progress-lines: RecompLauncher's setup step (recomplauncher.json's prepare) reads "progress <0 to 1> <text>" lines.
 PROGRESS_LINES = False
 # Each step's share of the bar: its usual weight on a first build (launcher/src/build_model.cpp's kSteps).
-STEP_WEIGHTS = {'verify': 1, 'extract': 15, 'configure': 60, 'tools': 12, 'recompile': 2, 'packs': 1000, 'compile': 150,
-                'stage': 1}
+STEP_WEIGHTS = {'verify': 1, 'extract': 15, 'configure': 60, 'tools': 12, 'recompile': 10, 'compile': 300, 'stage': 1}
 
 
 def emit(*parts):
@@ -256,10 +246,10 @@ SOURCE_EXTS = ('.cpp', '.h', '.hpp', '.inl', '.c', '.txt', '.cmake', '.rc', '.ic
 
 # ---- PE imports (the DLLs the game needs, found in the toolchain's bin) ----
 
-# windres (the game's icon, version and UTF-8 manifest resources) runs its preprocessor through popen, that is
+# windres (the game's icon and UTF-8 manifest resources) runs its preprocessor through popen, that is
 # cmd /c: by default as "<its own folder>\gcc" -E ... "<the .rc>". With a space in the toolchain's path (C:\Users\Jean
-# Dupont\..., D:\Games\SC3 Recomp\kit) and a second quoted argument, cmd strips the outer quotes and runs
-# "D:\Games\SC3" ("preprocessing failed"). The bare name, found on the PATH con_build puts the toolchain first on, has no
+# Dupont\..., D:\Games\CoN Recomp\kit) and a second quoted argument, cmd strips the outer quotes and runs
+# "D:\Games\CoN" ("preprocessing failed"). The bare name, found on the PATH con_build puts the toolchain first on, has no
 # quotes for cmd to strip.
 RC_FLAGS = '--preprocessor=gcc --preprocessor-arg=-E --preprocessor-arg=-xc --preprocessor-arg=-DRC_INVOKED'
 
@@ -335,7 +325,7 @@ class Build:
     def __init__(self, args):
         self.args = args
         self.out = os.path.abspath(args.out)
-        self.game = os.path.abspath(args.game) if args.game else os.path.join(self.out, 'SC3')
+        self.game = os.path.abspath(args.game) if args.game else os.path.join(self.out, 'game')
         self.disc_dir = os.path.join(self.out, 'disc')
         self.cmake_build = os.path.join(self.out, 'build')
         self.logs = os.path.join(self.out, 'logs')
@@ -458,7 +448,7 @@ class Build:
         for name in boots():
             if os.path.isfile(os.path.join(self.disc_dir, name)):
                 return name
-        return 'SLUS_212.16'
+        return RELEASES[0].boot
 
     def release(self):
         """The release this work folder builds: the boot ELF verify found, with the SHA-1 it found."""
@@ -467,9 +457,6 @@ class Build:
 
     def elf(self):
         return os.path.join(self.disc_dir, self.boot())
-
-    def recomp_dir(self):
-        return os.path.join(ROOT, self.release().recomp)
 
     # -- steps
 
@@ -484,27 +471,21 @@ class Build:
         if step == 'configure':
             return fingerprint(self.find_toolchain(), a.build_type, a.debug_info, a.fetch_cache, self.ffmpeg_root,
                                self.toolchain_key(), cmake_rc_flags(), ROOT, ENGINE, sys.executable, prev('extract'),
-                               [file_stamp(os.path.join(ROOT, p)) for p in ('CMakeLists.txt', 'cmake/bozo.cmake', 'cmake/sc3_audio.cmake')])
+                               [file_stamp(os.path.join(ROOT, p)) for p in ('CMakeLists.txt', 'cmake/bozo.cmake')])
         if step == 'tools':
             return fingerprint(prev('configure'), tree_stamp(os.path.join(ENGINE, 'recompiler'), SOURCE_EXTS),
                                tree_stamp(os.path.join(ENGINE, 'tools', 'externals'), SOURCE_EXTS))
         if step == 'recompile':
-            return fingerprint(prev('tools'), tree_stamp(os.path.join(ROOT, 'bozo', 'port'), ('.cpp',)),
+            return fingerprint(prev('tools'), tree_stamp(os.path.join(ROOT, 'runtime'), ('.cpp',)),
                                [file_stamp(os.path.join(ROOT, 'recomp', n)) for n in RECOMP_INPUTS],
-                               [file_stamp(os.path.join(self.recomp_dir(), n)) for n in RECOMP_INPUTS],
-                               file_stamp(os.path.join(ROOT, 'bozo', 'port', 'sc3_addresses.txt')),
-                               [file_stamp(os.path.join(ROOT, 'scripts', n)) for n in
-                                ('sc3_overrides_list.py', 'sc3_externals_all_transfers.py', 'sc3_region_map.py')])
-        if step == 'packs':
-            return fingerprint(prev('configure'),
-                               [file_stamp(os.path.join(ROOT, 'scripts', t)) for t in PACK_SCRIPTS + ('sc3_region_map.py',)],
-                               file_stamp(os.path.join(ROOT, 'bozo', 'port', 'sc3_addresses.txt')),
-                               tree_stamp(os.path.join(ENGINE, 'tools', 'native_pack'), ('.py',)))
+                               file_stamp(os.path.join(ROOT, 'tools', 'con_overrides_list.py')))
         if step == 'compile':
-            return fingerprint(prev('recompile'), prev('packs'),
+            return fingerprint(prev('recompile'),
                                tree_stamp(os.path.join(ROOT, 'bozo'), SOURCE_EXTS),
-                               file_stamp(os.path.join(ROOT, 'scripts', 'sc3_irx_images.py')),
-                               tree_stamp(os.path.join(ENGINE, 'runtime'), SOURCE_EXTS))
+                               tree_stamp(os.path.join(ROOT, 'runtime'), SOURCE_EXTS),
+                               file_stamp(os.path.join(ROOT, 'tools', 'con_irx_images.py')),
+                               tree_stamp(os.path.join(ENGINE, 'runtime'), SOURCE_EXTS),
+                               tree_stamp(os.path.join(ENGINE, 'tools', 'native_irx'), SOURCE_EXTS))
         if step == 'stage':
             return fingerprint(prev('compile'), self.game)
         raise AssertionError(step)
@@ -540,7 +521,7 @@ class Build:
         release = release_of(boot, digest)
         if not release:
             expected = release_of(boot)
-            raise BuildError('%s on this disc is not the one SoulCaliburIII_Recomp supports (SHA-1 %s, expected %s): a '
+            raise BuildError('%s on this disc is not the one ChampionsOfNorrath_Recomp supports (SHA-1 %s, expected %s): a '
                              'different printing or a modified or damaged image. Make a fresh 1:1 copy of your disc '
                              '(%s).' % (boot, digest, expected.sha1, expected.what))
         emit('INFO', 'verify', '%s, %s SHA-1 ok' % (release.what, boot))
@@ -549,7 +530,7 @@ class Build:
     @staticmethod
     def wrong_disc(boot, src):
         if boot:
-            return ('%s boots %s: not a Soulcalibur III disc SoulCaliburIII_Recomp supports, %s.'
+            return ('%s boots %s: not a Champions of Norrath disc ChampionsOfNorrath_Recomp supports, %s.'
                     % (os.path.basename(src), boot, SUPPORTED))
         return ('%s: no boot file found: not %s, or not a PS2 disc image.' % (os.path.basename(src), SUPPORTED))
 
@@ -571,7 +552,6 @@ class Build:
                 os.remove(os.path.join(self.disc_dir, other))
         if sha1_file(self.elf()) != self.release().sha1:
             raise BuildError("the extracted %s differs from the disc's (disk error?)" % self.boot())
-        # The packs' inputs are ready (cmake/bozo.cmake's SC3_DISC_DIR).
         with open(marker, 'w') as f:
             f.write('extracted by scripts/con_build.py\n')
         self.place_image(image)
@@ -601,8 +581,8 @@ class Build:
         return None
 
     def place_image(self, src):
-        """The game reads the disc from a 2048-byte-sector image of it, <game>/disc.iso (sc3.exe --iso; it also finds
-        the one .iso beside the ELF). A hard link to the player's .iso when it is on the same drive, else a
+        """The game reads the disc from a 2048-byte-sector image of it, <game>/disc.iso (con --iso; it also finds
+        disc.iso beside the ELF). A hard link to the player's .iso when it is on the same drive, else a
         copy; a .bin / .cue is converted."""
         dest = os.path.join(self.game, 'disc.iso')
         disc = ps2_disc.Disc(src)
@@ -640,7 +620,7 @@ class Build:
         return rel.upper() == self.boot() or rel.upper() in DISC_FILES
 
     def extract_files(self, src):
-        """Only what the build reads: the ELF, ROOT.OLK and the sound modules (resumable: finished files stay)."""
+        """Only what the build reads: the ELF and the sound modules (resumable: finished files stay)."""
         os.makedirs(self.disc_dir, exist_ok=True)
         if os.path.isfile(self.elf()) and sha1_file(self.elf()) != self.release().sha1:
             os.remove(self.elf())
@@ -716,7 +696,7 @@ class Build:
         # A build folder configured from another path (the release folder moved or renamed, or reached once through
         # the non-ASCII aliases and once not), or a fork build's: CMake refuses its cache; start that folder afresh.
         cache = os.path.join(self.cmake_build, 'CMakeCache.txt')
-        stamp = os.path.join(self.cmake_build, '.sc3-toolchain-key')
+        stamp = os.path.join(self.cmake_build, '.con-toolchain-key')
         toolchain_key = self.toolchain_key()
         try:
             with open(stamp, encoding='utf-8') as f:
@@ -737,10 +717,9 @@ class Build:
         cmd = [self.tool('cmake'), '-S', ROOT, '-B', self.cmake_build, '-G', 'Ninja',
                '-DCMAKE_BUILD_TYPE=' + self.args.build_type,
                '-DBOZO_ENGINE_DIR=' + fwd(ENGINE),
-               '-DSC3_WINDOW=ON', '-DSC3_NATIVE_SOUND=ON',
-               '-DSC3_ELF=' + fwd(self.elf()), '-DSC3_DISC_DIR=' + fwd(self.disc_dir),
-               '-DSC3_IRX_DIR=' + fwd(os.path.join(self.disc_dir, 'IRX')), '-DSC3_ISO=',
-               '-DBOZO_BUILD_TOOLS=OFF', '-DBUILD_TESTING=OFF', '-DSC3_GUI_SUBSYSTEM=ON',
+               '-DCON_WINDOW=ON', '-DCON_ELF=' + fwd(self.elf()),
+               '-DCON_IRX_DIR=' + fwd(os.path.join(self.disc_dir, *IRX_DIR.split('/'))),
+               '-DBOZO_BUILD_TOOLS=OFF', '-DBUILD_TESTING=OFF', '-DCON_GUI_SUBSYSTEM=ON',
                '-DPython3_EXECUTABLE=' + fwd(sys.executable),
                '-DCMAKE_C_COMPILER=' + self.tool('gcc'), '-DCMAKE_CXX_COMPILER=' + self.tool('g++'),
                '-DCMAKE_MAKE_PROGRAM=' + self.tool('ninja')] + cmake_rc_flags()
@@ -762,13 +741,10 @@ class Build:
         self.cmake_build_targets('bozo-recomp', 'bozo-externals', percent=ninja_percent)
 
     def step_recompile(self):
-        self.cmake_build_targets('sc3_recompile', percent=ninja_percent)
-
-    def step_packs(self):
-        self.cmake_build_targets('sc3_packs', percent=ninja_percent)
+        self.cmake_build_targets('con_recompile', percent=ninja_percent)
 
     def step_compile(self):
-        self.cmake_build_targets(GAME_EXE, percent=ninja_percent)
+        self.cmake_build_targets(GAME_TARGET, percent=ninja_percent)
 
     def exe_path(self):
         return os.path.join(self.cmake_build, GAME_EXE + EXE)
@@ -797,29 +773,9 @@ class Build:
                 os.remove(os.path.join(self.game, other))
         boot = self.boot()
         shutil.copy2(self.elf(), os.path.join(self.game, boot))
-        # The same ELF under a name that does not depend on the disc's region, for recomplauncher.json's start.args
-        # (--elf): a hard link to the one just copied, else a copy.
-        link = os.path.join(self.game, BOOT_COPY)
-        if os.path.exists(link):
-            os.remove(link)
-        try:
-            os.link(os.path.join(self.game, boot), link)
-        except OSError:
-            shutil.copy2(os.path.join(self.game, boot), link)
-        shutil.copy2(self.symbol_map(), os.path.join(self.game, 'sc3_symbols.txt'))
-        packs = os.path.join(self.game, 'packs')
-        os.makedirs(packs, exist_ok=True)
-        for name in PACK_FILES:
-            src, dest_pack = os.path.join(self.cmake_build, 'packs', name), os.path.join(packs, name)
-            if os.path.exists(dest_pack):
-                os.remove(dest_pack)
-            try:
-                os.link(src, dest_pack)
-            except OSError:
-                shutil.copy2(src, dest_pack)
         name = os.path.basename(exe)
         if os.name == 'nt':
-            lines = ['@echo off', 'rem Made by scripts/con_build.py: Soulcalibur III, native PC port (BozoEngine).',
+            lines = ['@echo off', 'rem Made by scripts/con_build.py: Champions of Norrath, native PC port (BozoEngine).',
                      'cd /d "%~dp0"',
                      'start "" "%%~dp0%s" --elf "%%~dp0%s" --iso "%%~dp0disc.iso" %%*' % (name, boot), '']
             with open(os.path.join(self.game, PLAY_CMD), 'w', newline='\r\n') as f:
@@ -837,11 +793,8 @@ class Build:
                        'files': [os.path.basename(p) for p in staged]}, f, indent=1)
         emit('INFO', 'stage', '%s, %.1f MB, %d DLLs staged' % (name, os.path.getsize(dest) / 1e6, len(staged) - 1))
 
-    def symbol_map(self):
-        return os.path.join(self.recomp_dir(), 'sc3_symbols.txt')
-
     def write_built_from(self):
-        """<game>/built_from.ini: the release stamp (<SoulCaliburIII_Recomp>/release.ini, written by scripts/make_release.py) of the
+        """<game>/built_from.ini: the release stamp (<ChampionsOfNorrath_Recomp>/release.ini, written by scripts/make_release.py) of the
         code this game folder was built from, after every successful run, even one where every step was skipped (a
         release that changed nothing the build reads). The launcher compares it with the source's to offer Rebuild
         after an update. Without a stamp (a git checkout) the commit is git's when git is there, else empty."""
@@ -859,7 +812,7 @@ class Build:
             text = 'version = dev\ncommit = %s\n' % commit
         body = '\n'.join(l for l in text.splitlines() if l and not l.startswith('#')) + '\n'
         with open(os.path.join(self.game, 'built_from.ini'), 'w', encoding='utf-8', newline='\n') as f:
-            f.write('# The SoulCaliburIII_Recomp code this game folder was built from (scripts/con_build.py writes this file).\n')
+            f.write('# The ChampionsOfNorrath_Recomp code this game folder was built from (scripts/con_build.py writes this file).\n')
             f.write(body)
         # The same, named after the version: recomplauncher.json's prepare waits for this one (its done), so after an
         # update RecompLauncher finds it missing and builds the game again. Older versions' files are removed.
@@ -932,7 +885,7 @@ class Build:
 
 
 def find_kit(args):
-    """The build kit: --kit, else <SoulCaliburIII_Recomp>/kit or <SoulCaliburIII_Recomp's parent>/kit when it has kit_manifest.json."""
+    """The build kit: --kit, else <ChampionsOfNorrath_Recomp>/kit or <ChampionsOfNorrath_Recomp's parent>/kit when it has kit_manifest.json."""
     if args.no_kit:
         return None
     if args.kit:
@@ -1020,7 +973,6 @@ STEP_TITLES = {
     'configure': 'Configuring the build',
     'tools': 'Preparing the recompiler',
     'recompile': 'Recompiling the game\'s code',
-    'packs': 'Converting textures and models',
     'compile': 'Compiling (this takes a while)',
     'stage': 'Assembling the game folder',
 }
@@ -1052,16 +1004,15 @@ def check_disc(path):
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Builds Soulcalibur III (USA, Europe, Korea or the Arcade Edition mod) as a native PC game '
-                                             'from your own disc.')
+    ap = argparse.ArgumentParser(description='Builds Champions of Norrath (USA) as a native PC game from your own disc.')
     ap.add_argument('--disc', help='the disc image (.iso, .bin, .cue) or an extracted disc folder (default: the '
                     'disc.iso an earlier build left in the game folder)')
-    ap.add_argument('--out', default='con_build', help='the work folder; the game ends up in <out>/SC3')
-    ap.add_argument('--game', help='the game folder to stage (default: <out>/SC3)')
+    ap.add_argument('--out', default='con_build', help='the work folder; the game ends up in <out>/game')
+    ap.add_argument('--game', help='the game folder to stage (default: <out>/game)')
     ap.add_argument('--check', action='store_true', help='only check the disc (no work folder): OK <message> or '
                     'ERROR verify <message>')
     ap.add_argument('--engine', help='BozoEngine\'s source tree (default: BozoEngine/, the release cmake/bozo_engine.json pins)')
-    ap.add_argument('--kit', help='the build kit folder (default: <SoulCaliburIII_Recomp>/kit or <its parent>/kit if present)')
+    ap.add_argument('--kit', help='the build kit folder (default: <ChampionsOfNorrath_Recomp>/kit or <its parent>/kit if present)')
     ap.add_argument('--no-kit', action='store_true', help='do not use a build kit even if one is found')
     ap.add_argument('--toolchain', help='compiler folder (with bin/g++, cmake, ninja), default: the kit, PATH, '
                     'C:/msys64/ucrt64')
@@ -1081,11 +1032,11 @@ def main():
     if not args.disc:
         # Built before: the game folder keeps the disc image (a link to the player's, or a copy), so an update builds
         # again without it (RecompLauncher's keeps_copy, after the player deleted their own).
-        kept = os.path.join(os.path.abspath(args.game) if args.game else os.path.join(os.path.abspath(args.out), 'SC3'),
+        kept = os.path.join(os.path.abspath(args.game) if args.game else os.path.join(os.path.abspath(args.out), 'game'),
                             'disc.iso')
         if not os.path.isfile(kept):
             emit('ERROR', 'verify', 'no disc image given (--disc) and none kept from an earlier build: pick your '
-                 'Soulcalibur III disc image (%s)' % SUPPORTED)
+                 'Champions of Norrath disc image (%s)' % SUPPORTED)
             sys.exit(1)
         args.disc = kept
     load_engine(args.engine)
@@ -1102,7 +1053,7 @@ def main():
 
 def remove_stale_sources():
     """A release's source folder lists its files (release_files.txt, scripts/make_release.py). A newer release unzipped
-    over an older one leaves the files it no longer has; CMake globs some folders (bozo/port/*.cpp, BozoEngine's
+    over an older one leaves the files it no longer has; CMake globs some folders (runtime/*.cpp, BozoEngine's
     sources), so they are removed here: regular files under the source folder only, never through a link, never
     Python's caches; then the folders left empty."""
     listing = os.path.join(ROOT, 'release_files.txt')
@@ -1222,11 +1173,11 @@ def settle_source_times(out, kit, now_ns=None):
 # response file CMake writes in UTF-8, has a non-ASCII character (C:\Users\Jérôme\..., D:\Jeux\Été\...): "cannot find
 # ...obj". GCC itself copes; ld does not, and it is not ours to rebuild. So when the code, the work folder, the game
 # folder or the kit has such a path, con_build runs itself again through directory junctions with plain names
-# (%ProgramData%\SoulCaliburIII_Recomp\paths\<hash>-<name>, the same each time so CMake's cache stays valid) and removes the
+# (%ProgramData%\ChampionsOfNorrath_Recomp\paths\<hash>-<name>, the same each time so CMake's cache stays valid) and removes the
 # junctions afterwards (only the links: os.rmdir on a junction never touches its target). A junction needs no
 # administrator rights; the disc image is read by Python only and keeps its path.
 
-ALIAS_ENV = 'SC3_BUILD_ALIASED'
+ALIAS_ENV = 'CON_BUILD_ALIASED'
 
 
 def is_ascii(path):
@@ -1247,10 +1198,10 @@ def needs_ascii_aliases(args):
 
 
 def alias_folder():
-    base = os.path.join(os.environ.get('ProgramData') or r'C:\ProgramData', 'SoulCaliburIII_Recomp', 'paths')
+    base = os.path.join(os.environ.get('ProgramData') or r'C:\ProgramData', 'ChampionsOfNorrath_Recomp', 'paths')
     if is_ascii(base):
         return base
-    return os.path.join(os.path.splitdrive(os.path.abspath(ROOT))[0] + os.sep, 'SoulCaliburIII_Recomp_paths')
+    return os.path.join(os.path.splitdrive(os.path.abspath(ROOT))[0] + os.sep, 'ChampionsOfNorrath_Recomp_paths')
 
 
 def make_alias(target, name):
@@ -1332,7 +1283,7 @@ def run_through_aliases(args):
         return proc.wait()
     except OSError as e:
         emit('ERROR', 'verify', 'could not make plain-named links to the folders (%s): move the game\'s folder to a '
-             'path with plain letters, such as C:\\Games\\SoulCaliburIII_Recomp' % e)
+             'path with plain letters, such as C:\\Games\\ChampionsOfNorrath_Recomp' % e)
         return 1
     finally:
         for link in links:

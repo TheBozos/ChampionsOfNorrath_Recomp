@@ -1,14 +1,14 @@
 {
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
-  "name": "Soulcalibur III",
-  "repo": "TheBozos/SoulCaliburIII_Recomp",
+  "name": "Champions of Norrath",
+  "repo": "TheBozos/ChampionsOfNorrath_Recomp",
   "inputs": [
     {
       "id": "game",
-      "label": "Your disc image (.iso, or .bin/.cue) of Soulcalibur III: the USA release (SLUS-21216), the European one (SCES-53312) or the Korean one (SCKA-20059). An image of the Arcade Edition fan mod v1.20 works too.",
+      "label": "Your disc image (.iso) of Champions of Norrath, the USA release (SLUS-20565): the whole dual-layer DVD, both layers.",
       "formats": [{ "type": "file" }],
-      "check": { "ids": ["SLUS-21216", "SCES-53312", "SCKA-20059"] }
+      "check": { "ids": ["SLUS-20565"] }
     }
   ],
   "prepare": {
@@ -20,8 +20,8 @@
     "keeps_copy": true
   },
   "start": {
-    "program": ["game/sc3.exe", "game/sc3"],
-    "args": ["--elf", "{install}/game/sc3_boot.elf", "--iso", "{install}/game/disc.iso"],
+    "program": ["game/norrath.exe", "game/con"],
+    "args": ["--elf", "{install}/game/SLUS_205.65", "--iso", "{install}/game/disc.iso"],
     "env": { "PS2X_USER_DIR": "{data}" }
   },
   "folders": {
@@ -29,10 +29,9 @@
     "saves": [{ "path": "{data}/mc0" }],
     "logs": [{ "path": "{data}/logs" }]
   },
-  "saves": ["{data}/mc0", "{data}/mc1", "{data}/arcade-edition/mc0", "{data}/arcade-edition/mc1"],
+  "saves": ["{data}/mc0", "{data}/mc1"],
   "config": [
-    { "format": "ini", "file": [{ "path": "{data}/video.ini" }] },
-    { "id": "sc3", "format": "ini", "file": [{ "path": "{data}/sc3.ini" }] }
+    { "format": "ini", "file": [{ "path": "{data}/video.ini" }] }
   ],
   "settings": [
     {
@@ -86,24 +85,6 @@
         { "label": "Smooth", "set": { "video/texture_filter": "smooth" } }
       ],
       "defaults": { "video/texture_filter": "edge" }
-    },
-    {
-      "id": "deflicker", "label": "Anti-flicker filter", "in": "sc3", "advanced": true,
-      "help": "The PS2's blur of each line over three, made for a TV. Off gives a sharper picture.",
-      "choices": [
-        { "label": "On (as on the PS2)", "set": { "sc3/deflicker": "on" } },
-        { "label": "Off", "set": { "sc3/deflicker": "off" } }
-      ],
-      "defaults": { "sc3/deflicker": "on" }
-    },
-    {
-      "id": "mipmaps", "label": "Mip levels", "in": "sc3", "advanced": true,
-      "help": "The stage textures' smaller copies the game samples in the distance. Off samples every texture at its full size.",
-      "choices": [
-        { "label": "On (as on the PS2)", "set": { "sc3/mipmaps": "on" } },
-        { "label": "Off", "set": { "sc3/mipmaps": "off" } }
-      ],
-      "defaults": { "sc3/mipmaps": "on" }
     }
   ],
   "actions": [
