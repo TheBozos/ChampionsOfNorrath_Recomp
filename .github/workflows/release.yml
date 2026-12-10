@@ -3,10 +3,10 @@
 #
 #   git tag v0.1.0 && git push origin v0.1.0          (or Actions > Release > Run workflow, with the tag)
 #
-# On a version tag the linux job makes SoulCaliburIII_Recomp-<version>-linux.tar.gz (the Linux launcher, the code, the
+# On a version tag the linux job makes ChampionsOfNorrath_Recomp-<version>-linux.tar.gz (the Linux launcher, the code, the
 # libraries' sources; make_release.py --linux) on the oldest supported Ubuntu, so the launcher runs on older glibc.
 # Then the build job makes the build kit from the pinned MSYS2 packages (scripts/build_kit_packages.json) and the
-# release zip SoulCaliburIII_Recomp-<version>.zip (folder SoulCaliburIII_Recomp). It adds hashes and corresponding
+# release zip ChampionsOfNorrath_Recomp-<version>.zip (folder ChampionsOfNorrath_Recomp). It adds hashes and corresponding
 # sources, checks without game data, and creates a DRAFT
 # GitHub release with CHANGELOG.md's section for the version as its body. Nothing is ever published by this workflow:
 # the owner runs docs/RELEASE_CHECKLIST.md on a clean PC, then publishes the draft by hand.
@@ -17,8 +17,6 @@
 #
 # Every step is a thin call into scripts/make_build_kit.py or scripts/make_release.py, so the same commands run on a
 # developer's PC (README, "Making a release").
-#
-# When the owner publishes a release, the notify job tells RecompWatcher (if the WATCHER_DISPATCH_TOKEN secret exists).
 
 name: Release
 
@@ -37,8 +35,6 @@ on:
         required: false
         default: ''
         type: string
-  release:
-    types: [published]
 
 permissions:
   contents: read
@@ -49,7 +45,6 @@ concurrency:
 
 jobs:
   linux:
-    if: github.event_name != 'release'
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     env:
@@ -66,7 +61,7 @@ jobs:
             echo "VERSION=${TEST_VERSION:-0.0.0-test.$GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
             echo "TEST_BUILD=1" >> "$GITHUB_ENV"
           fi
-          echo "WORK=$RUNNER_TEMP/sc3" >> "$GITHUB_ENV"
+          echo "WORK=$RUNNER_TEMP/norrath" >> "$GITHUB_ENV"
 
       - name: Check out the tag or the branch
         uses: actions/checkout@v4
@@ -90,9 +85,9 @@ jobs:
       - name: Cache the downloads (SDL3, ImGui, the font)
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/sc3/downloads
-          key: sc3-linux-downloads-${{ hashFiles('scripts/make_build_kit.py', 'scripts/make_release.py') }}
-          restore-keys: sc3-linux-downloads-
+          path: ${{ runner.temp }}/norrath/downloads
+          key: con-linux-downloads-${{ hashFiles('scripts/make_build_kit.py', 'scripts/make_release.py') }}
+          restore-keys: con-linux-downloads-
 
       - name: Make the Linux release (.tar.gz, .sha256)
         run: |
@@ -105,40 +100,39 @@ jobs:
         run: |
           set -eu
           rel="$WORK/release"
-          name="SoulCaliburIII_Recomp-$VERSION-linux.tar.gz"
+          name="ChampionsOfNorrath_Recomp-$VERSION-linux.tar.gz"
           python scripts/make_release.py --verify-zip "$rel/$name"
           (cd "$rel" && sha256sum -c "$name.sha256")
           t="$WORK/smoke/Jérôme Games"
           rm -rf "$t" && mkdir -p "$t/user"
           tar xzf "$rel/$name" -C "$t"
-          app="$t/SoulCaliburIII_Recomp"
+          app="$t/ChampionsOfNorrath_Recomp"
           head -c 1048576 /dev/zero > "$t/not_a_disc.iso"
           if python3 -I -X utf8 "$app/source/scripts/con_build.py" --check --disc "$t/not_a_disc.iso" > "$t/check.txt" 2>&1; then
             cat "$t/check.txt"; echo "::error::con_build --check accepted a file of zeros"; exit 1
           fi
           cat "$t/check.txt"
           grep -q "is not an ISO9660 disc image" "$t/check.txt"
-          "$app/sc3-launcher" --version
-          if ! PS2X_USER_DIR="$t/user" "$app/sc3-launcher" --self-check "$t/not_a_disc.iso" --report "$t/self-check.txt"; then
+          "$app/con-launcher" --version
+          if ! PS2X_USER_DIR="$t/user" "$app/con-launcher" --self-check "$t/not_a_disc.iso" --report "$t/self-check.txt"; then
             cat "$t/self-check.txt"; echo "::error::the launcher's self-check failed"; exit 1
           fi
           cat "$t/self-check.txt"
           grep -q "^version $VERSION$" "$t/self-check.txt"
-          readelf -d "$app/sc3-launcher" | grep NEEDED
+          readelf -d "$app/con-launcher" | grep NEEDED
 
       - name: Keep the archive (the run's artifact; the build job attaches it to the draft)
         uses: actions/upload-artifact@v4
         with:
-          name: SoulCaliburIII_Recomp-${{ env.VERSION }}-linux
+          name: ChampionsOfNorrath_Recomp-${{ env.VERSION }}-linux
           path: |
-            ${{ runner.temp }}/sc3/release/SoulCaliburIII_Recomp-${{ env.VERSION }}-linux.tar.gz
-            ${{ runner.temp }}/sc3/release/SoulCaliburIII_Recomp-${{ env.VERSION }}-linux.tar.gz.sha256
+            ${{ runner.temp }}/norrath/release/ChampionsOfNorrath_Recomp-${{ env.VERSION }}-linux.tar.gz
+            ${{ runner.temp }}/norrath/release/ChampionsOfNorrath_Recomp-${{ env.VERSION }}-linux.tar.gz.sha256
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
 
   build:
-    if: github.event_name != 'release'
     needs: linux
     runs-on: windows-latest
     timeout-minutes: 150
@@ -170,7 +164,7 @@ jobs:
             echo "VERSION=$v" >> "$GITHUB_ENV"
             echo "TEST_BUILD=1" >> "$GITHUB_ENV"
           fi
-          echo "WORK=$(cygpath -m "$RUNNER_TEMP")/sc3" >> "$GITHUB_ENV"
+          echo "WORK=$(cygpath -m "$RUNNER_TEMP")/norrath" >> "$GITHUB_ENV"
 
       - name: Check out the tag or the branch
         uses: actions/checkout@v4
@@ -201,20 +195,20 @@ jobs:
       - name: Cache the downloads (pinned MSYS2 packages, FFmpeg, Python, SDL3, ImGui, MSYS2 sources, the font)
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/sc3/downloads
-          key: sc3-downloads-${{ hashFiles('scripts/build_kit_packages.json', 'scripts/make_build_kit.py') }}
-          restore-keys: sc3-downloads-
+          path: ${{ runner.temp }}/norrath/downloads
+          key: con-downloads-${{ hashFiles('scripts/build_kit_packages.json', 'scripts/make_build_kit.py') }}
+          restore-keys: con-downloads-
 
       - name: Cache the kit's FFmpeg (by the pins and make_build_kit.py)
         id: ffmpeg
         uses: actions/cache@v4
         with:
           path: |
-            ${{ runner.temp }}/sc3/kit/ffmpeg
-            ${{ runner.temp }}/sc3/kit/sources
-            ${{ runner.temp }}/sc3/kit/licenses/ffmpeg
-            ${{ runner.temp }}/sc3/kit/.parts/ffmpeg.json
-          key: sc3-ffmpeg-${{ hashFiles('scripts/build_kit_packages.json', 'scripts/make_build_kit.py') }}
+            ${{ runner.temp }}/norrath/kit/ffmpeg
+            ${{ runner.temp }}/norrath/kit/sources
+            ${{ runner.temp }}/norrath/kit/licenses/ffmpeg
+            ${{ runner.temp }}/norrath/kit/.parts/ffmpeg.json
+          key: con-ffmpeg-${{ hashFiles('scripts/build_kit_packages.json', 'scripts/make_build_kit.py') }}
 
       - name: Install the pinned MSYS2 packages (exact files, SHA-256 checked)
         env:
@@ -235,8 +229,8 @@ jobs:
       - name: The Linux release (the linux job's), so the notes and the draft carry it
         uses: actions/download-artifact@v4
         with:
-          name: SoulCaliburIII_Recomp-${{ env.VERSION }}-linux
-          path: ${{ runner.temp }}/sc3/release
+          name: ChampionsOfNorrath_Recomp-${{ env.VERSION }}-linux
+          path: ${{ runner.temp }}/norrath/release
 
       - name: Make the release (zip, .sha256, sources zip, notes from CHANGELOG.md)
         env:
@@ -251,7 +245,7 @@ jobs:
         run: |
           set -eu
           rel="$WORK/release"
-          name="SoulCaliburIII_Recomp-$VERSION"
+          name="ChampionsOfNorrath_Recomp-$VERSION"
           # The zip: no game file, the files a release needs; the hashes.
           python scripts/make_release.py --verify-zip "$rel/$name.zip"
           (cd "$rel" && sha256sum -c "$name.zip.sha256")
@@ -260,7 +254,7 @@ jobs:
           t="$WORK/smoke/Jérôme Games"
           rm -rf "$t" && mkdir -p "$t/user"
           python -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$rel/$name.zip" "$t"
-          app="$t/SoulCaliburIII_Recomp"
+          app="$t/ChampionsOfNorrath_Recomp"
           # A real static C++ link through an accented kit path, without any game data or installed developer tools.
           "$app/kit/python/python.exe" -I "$app/source/scripts/check_toolchain.py" --toolchain "$app/kit/ucrt64" --out "$WORK/compiler-check"
           head -c 1048576 /dev/zero > "$t/not_a_disc.iso"
@@ -272,8 +266,8 @@ jobs:
           cat "$t/check.txt"
           grep -q "is not an ISO9660 disc image" "$t/check.txt"
           # The launcher, without a window: its version, the release folder, the changelog, the same disc check.
-          "$app/SC3 Launcher.exe" --version
-          if ! PS2X_USER_DIR="$t/user" "$app/SC3 Launcher.exe" --self-check "$t/not_a_disc.iso" \
+          "$app/CoN Launcher.exe" --version
+          if ! PS2X_USER_DIR="$t/user" "$app/CoN Launcher.exe" --self-check "$t/not_a_disc.iso" \
               --report "$t/self-check.txt"; then
             cat "$t/self-check.txt"; echo "::error::the launcher's self-check failed"; exit 1
           fi
@@ -283,15 +277,15 @@ jobs:
       - name: Keep the zips (the run's artifacts)
         uses: actions/upload-artifact@v4
         with:
-          name: SoulCaliburIII_Recomp-${{ env.VERSION }}
+          name: ChampionsOfNorrath_Recomp-${{ env.VERSION }}
           path: |
-            ${{ runner.temp }}/sc3/release/SoulCaliburIII_Recomp-${{ env.VERSION }}.zip
-            ${{ runner.temp }}/sc3/release/SoulCaliburIII_Recomp-${{ env.VERSION }}.zip.sha256
-            ${{ runner.temp }}/sc3/release/SoulCaliburIII_Recomp-${{ env.VERSION }}-sources.zip
-            ${{ runner.temp }}/sc3/release/SoulCaliburIII_Recomp-${{ env.VERSION }}-sources.zip.sha256
-            ${{ runner.temp }}/sc3/release/SoulCaliburIII_Recomp-${{ env.VERSION }}-linux.tar.gz
-            ${{ runner.temp }}/sc3/release/SoulCaliburIII_Recomp-${{ env.VERSION }}-linux.tar.gz.sha256
-            ${{ runner.temp }}/sc3/release/RELEASE_NOTES.md
+            ${{ runner.temp }}/norrath/release/ChampionsOfNorrath_Recomp-${{ env.VERSION }}.zip
+            ${{ runner.temp }}/norrath/release/ChampionsOfNorrath_Recomp-${{ env.VERSION }}.zip.sha256
+            ${{ runner.temp }}/norrath/release/ChampionsOfNorrath_Recomp-${{ env.VERSION }}-sources.zip
+            ${{ runner.temp }}/norrath/release/ChampionsOfNorrath_Recomp-${{ env.VERSION }}-sources.zip.sha256
+            ${{ runner.temp }}/norrath/release/ChampionsOfNorrath_Recomp-${{ env.VERSION }}-linux.tar.gz
+            ${{ runner.temp }}/norrath/release/ChampionsOfNorrath_Recomp-${{ env.VERSION }}-linux.tar.gz.sha256
+            ${{ runner.temp }}/norrath/release/RELEASE_NOTES.md
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
@@ -306,7 +300,7 @@ jobs:
         if: always()
         run: |
           {
-            echo "## SoulCaliburIII_Recomp $VERSION (BozoEngine)"
+            echo "## ChampionsOfNorrath_Recomp $VERSION (BozoEngine)"
             echo
             if [ -f "$WORK/release/RELEASE_NOTES.md" ]; then
               if [ -n "$TEST_BUILD" ]; then
@@ -320,16 +314,3 @@ jobs:
               echo "No release was made (see the failed step)."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
-
-  notify:
-    # The owner published a release: RecompWatcher refreshes its page now instead of at its daily run.
-    if: github.event_name == 'release' && !github.event.release.prerelease
-    runs-on: ubuntu-latest
-    env:
-      WATCHER_TOKEN: ${{ secrets.WATCHER_DISPATCH_TOKEN }}
-    steps:
-      - name: Tell RecompWatcher (skipped without the WATCHER_DISPATCH_TOKEN secret)
-        if: env.WATCHER_TOKEN != ''
-        env:
-          GH_TOKEN: ${{ env.WATCHER_TOKEN }}
-        run: gh api repos/TheBozos/RecompWatcher/dispatches -f event_type=project-updated
