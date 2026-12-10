@@ -2,6 +2,7 @@
 #include "con_overlay.h"
 
 #include "con_textures.h"
+#include "con_widescreen.h"
 
 #include "bozo/context.h"
 #include "bozo/render/renderer.h"
@@ -280,8 +281,9 @@ namespace con::overlay
                 vertex.rgba = colour;
                 return vertex;
             };
-            const bozo::render::Vertex quad[6] = {corner(0, 0), corner(640, 0), corner(0, 448),
-                                                  corner(640, 0), corner(640, 448), corner(0, 448)};
+            const float margin = 320.0f * (con::widescreen::extent() - 1.0f), left = -margin, right = 640.0f + margin;
+            const bozo::render::Vertex quad[6] = {corner(left, 0), corner(right, 0), corner(left, 448),
+                                                  corner(right, 0), corner(right, 448), corner(left, 448)};
             bozo::render::Renderer::instance().drawOverlay(material, quad, 6u, nullptr);
         }
     }
@@ -313,9 +315,10 @@ namespace con::overlay
         g_pending.clear();
         fade(rdram, ctx);
         bozo::render::Screen screen;
-        screen.originX = kOriginX;
+        const float extent = con::widescreen::extent();
+        screen.originX = kOriginX - 320.0f * (extent - 1.0f);
         screen.originY = kOriginY;
-        screen.width = 640.0f;
+        screen.width = 640.0f * extent;
         screen.height = 448.0f;
         renderer.publishOverlay(screen);
     }

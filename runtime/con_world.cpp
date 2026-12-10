@@ -7,6 +7,7 @@
 #include "con_particles.h"
 #include "con_shadows.h"
 #include "con_textures.h"
+#include "con_widescreen.h"
 
 #include "bozo/context.h"
 #include "bozo/render/renderer.h"
@@ -658,9 +659,10 @@ namespace con::world
             return;
         auto &renderer = bozo::render::Renderer::instance();
         bozo::render::Screen screen;
-        screen.originX = -640.0f;
+        const float extent = con::widescreen::extent();
+        screen.originX = -640.0f * extent;
         screen.originY = -224.0f;
-        screen.width = 1280.0f;
+        screen.width = 1280.0f * extent;
         screen.height = 448.0f;
         screen.depthMax = 4096.0f;
         renderer.beginFrame(screen);
@@ -679,8 +681,9 @@ namespace con::world
                 vertex.rgba = (clearColour & 0x00ffffffu) | 0x80000000u;
                 return vertex;
             };
-            const bozo::render::Vertex quad[6] = {corner(-640, -224), corner(640, -224), corner(-640, 224),
-                                                  corner(640, -224), corner(640, 224), corner(-640, 224)};
+            const float side = 640.0f * extent;
+            const bozo::render::Vertex quad[6] = {corner(-side, -224), corner(side, -224), corner(-side, 224),
+                                                  corner(side, -224), corner(side, 224), corner(-side, 224)};
             renderer.draw(material, kIdentity, quad, 6u);
         }
         con::characters::submit(true);

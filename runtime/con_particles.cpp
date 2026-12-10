@@ -2,6 +2,7 @@
 #include "con_particles.h"
 
 #include "con_textures.h"
+#include "con_widescreen.h"
 
 #include "bozo/context.h"
 #include "bozo/render/renderer.h"
@@ -267,6 +268,8 @@ namespace con::particles
             batch.material.blend = bozo::render::Material::Blend::Alpha;
             batch.material.depthWrite = false;
             int32_t budget = kDistortionBudget;
+            const float extent = con::widescreen::extent();
+            const int32_t frameLeft = int32_t(640.0f * extent), frameRight = int32_t(1280.0f * extent) - 2;
             for (uint32_t k = 0; k < 4; ++k)
                 drawList(rdram, kDistortionLists + k * 0x10u, now, std::numeric_limits<int32_t>::max(), [&](const Particle &p, uint32_t n) {
                     if (budget-- < 0)
@@ -274,7 +277,7 @@ namespace con::particles
                     const auto field = [&](uint32_t i) { return guest<float>(rdram, p.type + i * 4); };
                     const auto clip = project(m, p.at(p.age, 0.0f));
                     const float w = clip[3];
-                    if (w < kDistortionNear || w * kDistortionGuardX < std::fabs(clip[0]) || w * kDistortionGuardY < std::fabs(clip[1]))
+                    if (w < kDistortionNear || w * kDistortionGuardX * extent < std::fabs(clip[0]) || w * kDistortionGuardY < std::fabs(clip[1]))
                         return;
                     const int32_t alpha = std::min(int32_t(field(11) + field(15) * p.age), 0x80);
                     if (alpha <= 0)
@@ -285,7 +288,7 @@ namespace con::particles
                     const uint32_t next = (n + 1) & 31u ? n + 1 : n + 3;
                     const uint32_t jitter = kJitter + (uint32_t(int32_t(float(int32_t(guest<int16_t>(rdram, kNow)) + int32_t(102 * next)) * field(8))) & 0x3fu) * 8u;
                     const int32_t cells = (size + 15) >> 4, width = cells * 4, height = cells * 2;
-                    const int32_t sx = std::min(std::max(((x - 2 * size) >> 4) + 640 + guest<int32_t>(rdram, jitter), 0), 1278 - width);
+                    const int32_t sx = std::min(std::max(((x - 2 * size) >> 4) + frameLeft + guest<int32_t>(rdram, jitter), 0), frameRight - width);
                     const int32_t sy = std::min(std::max(((y - size) >> 4) + 224 + guest<int32_t>(rdram, jitter + 4), 0), 446 - height);
                     const float cz = clip[2] * iw;
                     const auto vertex = [&](int32_t dx, int32_t dy, float u, float v, uint32_t a) {
