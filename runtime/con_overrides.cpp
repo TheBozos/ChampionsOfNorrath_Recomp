@@ -1,3 +1,4 @@
+#include "con_cheats.h"
 #include "con_decals.h"
 #include "con_particles.h"
 #include "con_water.h"
@@ -95,6 +96,7 @@ namespace
         con::automap::install(runtime);
         con::particles::install(runtime);
         con::decals::install(runtime);
+        con::cheats::install(runtime);
         runtime.registerFunction(kWaterStep, &waterStep);
         runtime.registerFunction(kInitVif, &returnVoid);
         runtime.registerFunction(kLgKbMInit, &keyboardAbsent);
