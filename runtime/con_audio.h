@@ -4,11 +4,15 @@
 
 #include "bozo/libs/libraries.h"
 #include "bozo/native/compiled_libraries.h"
+#include "bozo/state.h"
 
+#include <string>
 #include <vector>
 
 namespace con::audio
 {
     std::vector<bozo::native::irx::Image> images();
     void attach(bozo::libs::Libraries &libraries);
+    void state(bozo::state::Archive &a);
+    std::string unsaveable();
 }

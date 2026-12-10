@@ -11,6 +11,9 @@ namespace con::audio
     {
         constexpr uint32_t kHeapStart = 0x00014000u;
 
+        std::unique_ptr<bozo::native::irx::CompiledLibraries> g_host;
+        int32_t g_otherModules = 0;
+
         std::string moduleName(const std::string &path)
         {
             const size_t slash = path.find_last_of("\\/:");
@@ -22,21 +25,21 @@ namespace con::audio
 
     void attach(bozo::libs::Libraries &libraries)
     {
-        static std::unique_ptr<bozo::native::irx::CompiledLibraries> host;
-        host = std::make_unique<bozo::native::irx::CompiledLibraries>(libraries, kHeapStart);
+        g_host = std::make_unique<bozo::native::irx::CompiledLibraries>(libraries, kHeapStart);
+        g_otherModules = 0;
         std::vector<std::string> names;
         for (auto &image : images())
         {
             names.push_back(image.name);
-            host->addImage(std::move(image));
+            g_host->addImage(std::move(image));
         }
-        auto *h = host.get();
-        libraries.sif.moduleLoader = [h, names, others = int32_t(0)](const std::string &path) mutable
+        auto *h = g_host.get();
+        libraries.sif.moduleLoader = [h, names](const std::string &path)
         {
             const std::string name = moduleName(path);
             if (std::find(names.begin(), names.end(), name) != names.end())
                 return h->startImage(name);
-            return 0x1000 + ++others;
+            return 0x1000 + ++g_otherModules;
         };
         libraries.sif.transfer = [h](uint32_t address, const uint8_t *data, uint32_t bytes) { h->writeBuffer(address, data, bytes); };
         libraries.sif.allocateBuffer = [h](uint32_t bytes) { return h->allocateBuffer(bytes); };
@@ -44,4 +47,12 @@ namespace con::audio
         libraries.sif.resetProvider = [h] { h->reset(); };
         libraries.audioProvider = [h](uint64_t cycle) { return h->advanceTo(cycle); };
     }
+
+    void state(bozo::state::Archive &a)
+    {
+        g_host->serialize(a);
+        bozo::state::fields(a, g_otherModules);
+    }
+
+    std::string unsaveable() { return g_host ? g_host->unsaveable() : std::string(); }
 }

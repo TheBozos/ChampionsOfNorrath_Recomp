@@ -381,4 +381,11 @@ namespace con::overlay
         runtime.registerFunction(kTextureDrawFloat, &textureDrawFloat);
         runtime.registerFunction(kRectangleDraw, &rectangleDraw);
     }
+
+    void stateLoaded()
+    {
+        g_pending.clear();
+        g_fontPending.clear();
+        g_textures.clear();
+    }
 }

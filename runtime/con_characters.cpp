@@ -559,4 +559,11 @@ namespace con::characters
         if (++g_generation % 3600 == 0)
             g_models.clear();
     }
+
+    void stateLoaded()
+    {
+        clear();
+        g_models.clear();
+        g_painted.clear();
+    }
 }

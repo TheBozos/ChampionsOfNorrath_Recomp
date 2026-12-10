@@ -97,6 +97,13 @@ For the window, configure with `-DCON_WINDOW=ON` and build the `con` target. It 
 The run prints what the game logs and why it stopped. Without input it stays in the start-up screens; `--pad-script`
 takes a frame-keyed script (`frame:BUTTON/frames`, with upper-case button names, such as `300:START/8`).
 
+## Save states
+
+In the window, F5 saves, F7 loads and F6 picks the slot (BozoEngine's save states). The runners take
+`--save-state file --save-state-at n` and `--load-state file [--load-state-at n]`; a state loads only into the same build.
+`con-headless --dump-ram file@frame` writes the EE RAM at a frame end: a state saved at frame 9500 of the Kelethin route
+and loaded in a new process, or in the middle of a run, gives the same RAM at frame 10500 as the run that never stopped.
+
 ## Cheats
 
 The window's settings (F2) have a Cheats tab, and both runners read the same switches from the environment at launch.

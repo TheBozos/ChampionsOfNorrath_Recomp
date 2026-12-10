@@ -721,4 +721,15 @@ namespace con::world
         g_water.clear();
         g_queue.clear();
     }
+
+    void stateLoaded()
+    {
+        g_levelName.clear();
+        g_level.reset();
+        g_meshes.clear();
+        g_queue.clear();
+        g_water.clear();
+        g_waterTextures.clear();
+        g_published = false;
+    }
 }

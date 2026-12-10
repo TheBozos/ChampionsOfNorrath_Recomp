@@ -12,4 +12,5 @@ namespace con::characters
     void submit(bool background);
     size_t pending();
     void clear();
+    void stateLoaded();
 }
