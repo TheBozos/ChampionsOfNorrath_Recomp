@@ -44,6 +44,7 @@ Everything runs native, with no emulated GS, VU or IOP hardware and nothing read
 | 2D, menus and HUD | 🔧 the game's sprite and font calls drawn natively, menus, dialogs, slider and highlight boxes, cinematic letterbox bars and screen fades show, and the automap (full screen and corner), with its fog of war, markers and icons |
 | Movies | 🔧 decoded by BozoEngine (libmpeg) and shown as the window's backdrop; not exercised yet |
 | Window | 🔧 runs on a desktop GPU (OpenGL) at 60 game frames a second through character creation, cutscenes and Kelethin; not played by hand yet |
+| Widescreen | 🔧 the Video tab's Widescreen (16:9) widens the game's frustum and draws the 3D across the picture, the HUD kept 4:3 in the middle (`CON_WIDESCREEN=1` headless); checked on software renders of a Kelethin frame, not yet in a window |
 | Windows build | ⏳ not tried |
 
 ✅ works · 🔧 in progress · ⏳ not reached yet
