@@ -7,6 +7,7 @@
 #include "con_audio.h"
 #include "con_cheats_tab.h"
 #include "con_functions.h"
+#include "con_state_options.h"
 #include "con_world.h"
 
 #include "bozo/app/app.h"
@@ -47,6 +48,7 @@ int main(int argc, char **argv)
     opt.elf = BOZO_RUN_DEFAULT_ELF;
     opt.realTime = true;
     opt.quiet = true;
+    opt.gameTag = con::kGameTag;
     bozo::app::WindowOptions window;
     window.title = "Champions of Norrath (BozoEngine)";
     bozo::app::AudioOptions audio;
@@ -107,9 +109,11 @@ int main(int argc, char **argv)
             audio.stats = true;
         else if (a == "--wav")
             wavPath = value();
+        else if (con::stateOption(a, value, opt))
+            ;
         else
         {
-            std::fprintf(stderr, "usage: con [--iso image] [--elf path] [--card-dir dir] [--width w] [--height h] [--fullscreen] "
+            std::fprintf(stderr, "usage: con [--save-state file --save-state-at n] [--load-state file [--load-state-at n]] [--iso image] [--elf path] [--card-dir dir] [--width w] [--height h] [--fullscreen] "
                                  "[--no-vsync] [--render-scale s] [--capture-dir dir] [--capture-frames n,n,...] [--quit-after n] "
                                  "[--pad-script [n=]file]... [--print] [--no-sound] [--audio-latency ms] [--audio-stats] [--wav file]\n");
             return 2;
@@ -174,6 +178,8 @@ int main(int argc, char **argv)
         return 2;
     }
     con::audio::attach(host.libraries());
+    con::addStateSection(host);
+    host.onStateMessage = [](bool, const std::string &message) { bozo::app::notify(message); };
     host.libraries().softDouble = true;
     bozo::app::DevicePad pad;
     bool scripted = !opt.padScript.empty();
@@ -217,5 +223,7 @@ int main(int argc, char **argv)
     };
     game.stop = [&] { host.requestStop(); };
     game.framesEnded = [&] { return host.framesEnded(); };
+    game.saveState = [&](int slot) { host.requestSave(bozo::app::stateSlotPath(slot)); };
+    game.loadState = [&](int slot) { host.requestLoad(bozo::app::stateSlotPath(slot)); };
     return bozo::app::runWindow(window, game, &pad);
 }

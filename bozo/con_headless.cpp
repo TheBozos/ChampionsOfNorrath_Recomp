@@ -5,6 +5,7 @@
 //                [--report n] [--print] [--quiet] [--no-sound]
 #include "con_audio.h"
 #include "con_functions.h"
+#include "con_state_options.h"
 #include "con_world.h"
 
 #include "bozo/app/determinism.h"
@@ -28,7 +29,10 @@ int main(int argc, char **argv)
 {
     bozo::host::FreeOptions opt;
     opt.elf = BOZO_RUN_DEFAULT_ELF;
+    opt.gameTag = con::kGameTag;
     uint64_t report = 500;
+    std::string dumpPath;
+    uint64_t dumpFrame = 0;
     for (int k = 1; k < argc; ++k)
     {
         const std::string a = argv[k];
@@ -60,10 +64,20 @@ int main(int argc, char **argv)
             opt.printGameOutput = true;
         else if (a == "--no-sound")
             opt.sound = false;
+        else if (a == "--dump-ram")
+        {
+            const std::string v = value();
+            const auto at = v.rfind('@');
+            dumpPath = v.substr(0, at);
+            dumpFrame = at == std::string::npos ? 0 : std::stoull(v.substr(at + 1));
+        }
+        else if (con::stateOption(a, value, opt))
+            ;
         else
         {
             std::fprintf(stderr, "usage: con-headless [--frames n] [--elf path] [--iso image] [--pad-script [n=]file]... "
-                                 "[--card-dir dir] [--report n] [--print] [--quiet] [--no-sound]\n");
+                                 "[--card-dir dir] [--report n] [--print] [--quiet] [--no-sound] [--dump-ram file@frame] "
+                                 "[--save-state file --save-state-at n] [--load-state file [--load-state-at n]]\n");
             return 2;
         }
     }
@@ -97,6 +111,8 @@ int main(int argc, char **argv)
         return 2;
     }
     con::audio::attach(host.libraries());
+    con::addStateSection(host);
+    host.onStateMessage = [](bool, const std::string &message) { std::printf("[state] %s\n", message.c_str()); };
     host.libraries().softDouble = true;
     con::world::setDiscImage(opt.iso);
     std::printf("con-headless: %s, %zu overrides, ELF %s, disc %s\n", port->title, registry.functions().size(),
@@ -121,6 +137,15 @@ int main(int argc, char **argv)
         {
             waiter = host.functionAt(ctx->r[31].uw[0]);
             ++waiters[waiter.substr(0, waiter.find('+'))];
+        }
+        if (!dumpPath.empty() && frame + 1 == dumpFrame)
+        {
+            if (std::FILE *f = std::fopen(dumpPath.c_str(), "wb"))
+            {
+                std::fwrite(d.runtime().memory.ram(), 1, 0x2000000u, f);
+                std::fclose(f);
+            }
+            std::printf("RAM dump %s at frame %llu\n", dumpPath.c_str(), static_cast<unsigned long long>(frame + 1));
         }
         if (report && (frame + 1) % report == 0 && !opt.quiet)
             state(frame + 1);
