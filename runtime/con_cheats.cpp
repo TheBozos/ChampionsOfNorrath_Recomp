@@ -1,5 +1,5 @@
 // Cheats, switched from the Cheats tab of the settings window (F2) or at launch by CON_INVULNERABLE, CON_DEBUG_MENU,
-// CON_INFINITE_MANA, CON_GOLD, CON_EXPERIENCE and CON_WARP=<level>[@frame]. Never saved: off at each launch.
+// CON_ONE_HIT_KILL, CON_INFINITE_MANA, CON_GOLD, CON_EXPERIENCE and CON_WARP=<level>[@frame]. Never saved: off at each launch.
 //
 // What the game keeps, from its own code:
 // - Its own god mode, cheatInvulnerability (gp - 0x3824): playerDamageHandler drops the frame's damage while it is set.
@@ -10,6 +10,10 @@
 // - A player's level, a byte at + 0x59, and experience, a word at + 0x5c (givePlayerExperience).
 // - A player's health and its maximum, floats at + 0xac and + 0xb0 (amxHealPlayer), its mana and maximum at + 0xc4 and
 //   + 0xc8 (playerRegenerateEnergy), its gold, a word at + 0xe8 (amxGivePlayerGold).
+// - A creature's hurt (msg_hurt__8Creature, 0x113618, where the monsters' own end): damage in $f12, the attacker in $5,
+//   whose owner is *(*(attacker + 0x4c) + 0xc) when its flags (+ 0xc) have 0x80; its health, a float at + 0x230.
+//   Critters, NPCs, containers and props have their own and are left alone.
+// - A player's object at + 0x5570.
 // - Experience goes through givePlayerExperience(player, amount), level changes through newLevel(name), as the
 //   level scripts do.
 #include "con_cheats.h"
@@ -31,13 +35,15 @@ namespace con::cheats
     {
         constexpr uint32_t kPlayersAt = 0x408600u, kPlayerSize = 0x5db0u, kPlayerCount = 0x34b8u;
         constexpr uint32_t kHealth = 0xacu, kHealthMax = 0xb0u, kMana = 0xc4u, kManaMax = 0xc8u, kGold = 0xe8u;
-        constexpr uint32_t kLevel = 0x59u, kExperience = 0x5cu;
+        constexpr uint32_t kLevel = 0x59u, kExperience = 0x5cu, kPlayerObject = 0x5570u;
+        constexpr uint32_t kCreatureHurt = 0x00113618u, kObjectFlags = 0xcu, kObjectOwned = 0x80u, kObjectOwner = 0x4cu;
+        constexpr uint32_t kCreatureHealth = 0x230u;
         constexpr uint32_t kLevelName = 0x37f988u, kLevelNameBytes = 0x40u;
         constexpr uint32_t kInvulnerable = 0x3824u, kDebugMenu = 0x1f44u;
         constexpr uint32_t kWarpMenu = 0x37f320u, kWarpEntry = 0x10u, kWarpEntries = 64u;
         constexpr uint32_t kGuestFrame = 0x80u;
 
-        std::atomic<bool> g_invulnerable{false}, g_debugMenu{false};
+        std::atomic<bool> g_invulnerable{false}, g_debugMenu{false}, g_oneHitKill{false};
         std::atomic<uint32_t> g_infiniteMana{0u}, g_count{0u};
         std::atomic<int32_t> g_gold{0}, g_experience{0};
         std::array<PlayerStats, kPlayers> g_stats{};
@@ -114,6 +120,35 @@ namespace con::cheats
             return levels;
         }
 
+        bool byPlayer(const uint8_t *rdram, R5900Context *ctx, uint32_t attacker)
+        {
+            if (attacker && (get<uint32_t>(rdram, attacker + kObjectFlags) & kObjectOwned))
+                if (const uint32_t owned = get<uint32_t>(rdram, attacker + kObjectOwner))
+                    attacker = get<uint32_t>(rdram, owned + kObjectFlags);
+            if (!attacker)
+                return false;
+            const uint32_t count = std::min(get<uint32_t>(rdram, getRegU32(ctx, 28) - kPlayerCount), kPlayers);
+            for (uint32_t i = 0; i < count; ++i)
+                if (get<uint32_t>(rdram, kPlayersAt + i * kPlayerSize + kPlayerObject) == attacker)
+                    return true;
+            return false;
+        }
+
+        void creatureHurt(uint8_t *rdram, R5900Context *ctx, Runtime *rt)
+        {
+            const uint32_t creature = getRegU32(ctx, 4);
+            const float health = get<float>(rdram, creature + kCreatureHealth), damage = ctx->f[12];
+            const bool kill = g_oneHitKill.load(std::memory_order_relaxed) && health > 0.0f && damage > 0.0f &&
+                              damage < health * 4.0f && byPlayer(rdram, ctx, getRegU32(ctx, 5));
+            if (kill)
+                ctx->f[12] = health * 4.0f;
+            msg_hurt__8CreaturefP10GameObjecti_0x113618(rdram, ctx, rt);
+            if (kill && g_log)
+                std::fprintf(stderr, "[con:cheats] frame %llu: one-hit kill, creature 0x%x health %.0f -> %.0f (damage %.1f)\n",
+                             static_cast<unsigned long long>(g_frame), creature, health, get<float>(rdram, creature + kCreatureHealth),
+                             damage);
+        }
+
         void applyWarp(uint8_t *rdram, R5900Context *ctx, Runtime *rt)
         {
             std::string level;
@@ -137,6 +172,8 @@ namespace con::cheats
     void setInvulnerable(bool on) { g_invulnerable.store(on, std::memory_order_relaxed); }
     bool debugMenu() { return g_debugMenu.load(std::memory_order_relaxed); }
     void setDebugMenu(bool on) { g_debugMenu.store(on, std::memory_order_relaxed); }
+    bool oneHitKill() { return g_oneHitKill.load(std::memory_order_relaxed); }
+    void setOneHitKill(bool on) { g_oneHitKill.store(on, std::memory_order_relaxed); }
     uint32_t infiniteMana() { return g_infiniteMana.load(std::memory_order_relaxed); }
     void setInfiniteMana(uint32_t players) { g_infiniteMana.store(players & kAllPlayers, std::memory_order_relaxed); }
     void giveGold(int32_t amount) { g_gold.fetch_add(amount, std::memory_order_relaxed); }
@@ -226,8 +263,10 @@ namespace con::cheats
         applyWarp(rdram, ctx, rt);
     }
 
-    void install(bozo::port::Registry &)
+    void install(bozo::port::Registry &runtime)
     {
+        g_oneHitKill.store(envOn("CON_ONE_HIT_KILL"));
+        runtime.registerFunction(kCreatureHurt, &creatureHurt);
         g_invulnerable.store(envOn("CON_INVULNERABLE"));
         g_debugMenu.store(envOn("CON_DEBUG_MENU"));
         g_infiniteMana.store(envPlayers("CON_INFINITE_MANA"));

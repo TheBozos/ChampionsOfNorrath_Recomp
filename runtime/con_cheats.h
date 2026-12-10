@@ -25,6 +25,8 @@ namespace con::cheats
     void setInvulnerable(bool on);
     bool debugMenu();
     void setDebugMenu(bool on);
+    bool oneHitKill();
+    void setOneHitKill(bool on);
     uint32_t infiniteMana();
     void setInfiniteMana(uint32_t players);
     void giveGold(int32_t amount);

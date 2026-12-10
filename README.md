@@ -114,6 +114,7 @@ They are never saved.
 |---|---|---|
 | Invulnerable | `CON_INVULNERABLE=1` | The game's own god mode (`cheatInvulnerability`): no damage, falls included |
 | Debug pause menu | `CON_DEBUG_MENU=1` | The developers' pause menu (Start+L2+R2): level warp, invulnerability |
+| One-hit kill | `CON_ONE_HIT_KILL=1` | A monster a player hits dies of it (the monsters' common hurt, `msg_hurt__8Creature`) |
 | Infinite mana | `CON_INFINITE_MANA=1` (or `13`: players 1 and 3) | Mana held at its maximum |
 | Gold | `CON_GOLD=<n>` | Added to every player once a game is under way |
 | Experience | `CON_EXPERIENCE=<n>` | Given to every player through the game's own level-ups |
