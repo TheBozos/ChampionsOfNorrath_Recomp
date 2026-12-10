@@ -3,7 +3,8 @@
 #
 #   cmake -S . -B build/bozo -G Ninja -DCON_ELF=<SLUS_205.65> [-DBOZO_ENGINE_DIR=<BozoEngine>] [-DBOZO_FFMPEG_ROOT=<dir>]
 #
-# Targets: con-headless (no window, BozoEngine's free host).
+# Targets: con-headless (no window, BozoEngine's free host); with -DCON_WINDOW=ON con, the game in a window (norrath.exe
+# on Windows: CON is a reserved file name there).
 
 set(BOZO_ENGINE_DIR "" CACHE PATH "BozoEngine's source tree (default: the release cmake/bozo_engine.json pins, in BozoEngine/)")
 if(NOT BOZO_ENGINE_DIR OR BOZO_ENGINE_DIR STREQUAL "${CMAKE_SOURCE_DIR}/BozoEngine")
@@ -154,4 +155,20 @@ if(CON_WINDOW)
     add_executable(con bozo/con_window.cpp bozo/con_cheats_tab.cpp)
     target_link_libraries(con PRIVATE con_runtime con_textures con_water con_generated con_iop bozo_host bozo_app)
     target_compile_definitions(con PRIVATE BOZO_RUN_DEFAULT_ELF="${CON_ELF}")
+    if(WIN32)
+        set_target_properties(con PROPERTIES OUTPUT_NAME norrath)
+        set(CON_ICON "${CMAKE_SOURCE_DIR}/docs/branding/norrath.ico")
+        set(CON_MANIFEST "${CMAKE_SOURCE_DIR}/bozo/norrath.manifest")
+        configure_file(bozo/norrath.rc.in "${CMAKE_BINARY_DIR}/norrath.rc" @ONLY)
+        enable_language(RC)
+        set_source_files_properties("${CMAKE_BINARY_DIR}/norrath.rc" PROPERTIES OBJECT_DEPENDS "${CON_ICON};${CON_MANIFEST}")
+        target_sources(con PRIVATE "${CMAKE_BINARY_DIR}/norrath.rc")
+        if(MINGW)
+            target_link_options(con PRIVATE -static -Wl,--stack,268435456)
+        endif()
+        option(CON_GUI_SUBSYSTEM "norrath.exe without a console window (a player's build)" OFF)
+        if(CON_GUI_SUBSYSTEM)
+            set_target_properties(con PROPERTIES WIN32_EXECUTABLE ON)
+        endif()
+    endif()
 endif()
