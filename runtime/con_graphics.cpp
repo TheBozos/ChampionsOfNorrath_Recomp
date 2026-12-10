@@ -39,6 +39,8 @@ namespace con::graphics
             0x001793b8u,
             // modelDraw once the pose is built: the model skinned and drawn natively, the store kept.
             0x0016b21cu,
+            // modelDrawEffect once its matrix is biased: the glow drawn natively with ambient light, the move kept.
+            0x0016bc34u,
             // modelDrawAttachment before its setup: the part drawn natively with its parent's pose, the move kept.
             0x0016c0acu,
             // Native presentation owns the display: engineInit's and vblankHandler's PMODE, DISPFB, DISPLAY, SMODE2.
@@ -89,6 +91,10 @@ namespace con::graphics
             else if (pc == 0x0016c0acu) {
                 con::characters::drawAttachment(ram, ctx);
                 setRegU64(ctx, 4, getRegU64(ctx, 29));
+            }
+            else if (pc == 0x0016bc34u) {
+                con::characters::drawEffect(ram, ctx);
+                setRegU64(ctx, 2, int64_t(int32_t(getRegU32(ctx, 24) + 4u)));
             }
             else if (pc == 0x0016b21cu) {
                 con::characters::draw(ram, ctx);
