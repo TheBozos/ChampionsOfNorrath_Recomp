@@ -97,6 +97,19 @@ For the window, configure with `-DCON_WINDOW=ON` and build the `con` target. It 
 The run prints what the game logs and why it stopped. Without input it stays in the start-up screens; `--pad-script`
 takes a frame-keyed script (`frame:BUTTON/frames`, with upper-case button names, such as `300:START/8`).
 
+`scripts/con_build.py` does all of it in one go from the disc image: it checks the disc, copies the IOP modules,
+generates and compiles the code and stages the game (`con`, `norrath.exe` on Windows) with the ELF and `disc.iso`
+in a game folder:
+
+```bash
+python3 scripts/con_build.py --disc "/path/to/Champions of Norrath (USA).iso" --out build/release --no-kit
+```
+
+The CoN Launcher (`launcher/`, SDL3 and Dear ImGui) drives that script from a window: it checks the disc, shows the
+build's progress, starts the game and edits its settings. It is meant for the release packages that
+`scripts/make_build_kit.py` and `scripts/make_release.py` put together; no release has been published yet
+(`docs/RELEASE_CHECKLIST.md`, `CHANGELOG.md`).
+
 ## Save states
 
 In the window, F5 saves, F7 loads and F6 picks the slot (BozoEngine's save states). The runners take
@@ -138,14 +151,16 @@ copies the program back.
 
 | Path | Contents |
 |---|---|
+| `recomplauncher.json` | The launcher manifest: disc check, start command, saves and settings |
 | `cmake/bozo_engine.json` | The BozoEngine release the build downloads into `BozoEngine/` |
 | `CMakeLists.txt`, `cmake/bozo.cmake` | Generate the game's code and link it with `runtime/` |
 | `bozo/` | The runners (`con_headless.cpp`, `con_window.cpp`) and the texture check (`con_tex_check.cpp`) |
 | `recomp/` | Functions left as stubs for the overrides (`con_stubs.txt`) |
 | `runtime/` | The game's overrides, native graphics list, VU0 programs, sound wiring, texture decoder, native 2D and world drawing |
-| `tests/` | The texture decoder on synthetic cells, no game data (`con-textures-tests`) |
+| `tests/` | The texture decoder on synthetic cells (`con-textures-tests`) and the release tools' tests, no game data |
 | `tools/` | Override list and IOP module image generators, the Python texture decoder (`con_tex.py`) |
-| `scripts/` | Disc extraction and the remote build |
+| `launcher/` | The CoN Launcher: disc check, build progress, Play and settings |
+| `scripts/` | Disc extraction, the remote build, `con_build.py`, the build kit, the release packages and their updates |
 | `game/`, `build/` | Created by the steps above, ignored by git: disc files, generated C++, builds |
 
 Everything derived from the game (disc files, generated code, builds, logs) stays outside this repository.

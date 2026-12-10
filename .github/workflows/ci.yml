@@ -11,6 +11,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
       - uses: msys2/setup-msys2@v2
         if: runner.os == 'Windows'
         with:
@@ -27,14 +30,33 @@ jobs:
           cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build/ci -j 4
           ctest --test-dir build/ci --output-on-failure
+      - name: Launcher (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          cmake -S launcher -B build/launcher -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/launcher -j 4
+          test -f "build/launcher/CoN Launcher.exe"
       - name: Build and test (Linux)
         if: runner.os == 'Linux'
         run: |
           cmake -S . -B build/ci -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build/ci -j 4
           ctest --test-dir build/ci --output-on-failure
+      - name: Launcher (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q pkg-config libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev \
+            libxtst-dev libxfixes-dev libxkbcommon-dev libwayland-dev wayland-protocols libdecor-0-dev libegl-dev libgl-dev \
+            libgles-dev
+          cmake -S launcher -B build/launcher -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/launcher -j 4
+          build/launcher/con-launcher --version | grep -qx 'version dev'
+      - name: Release tools' tests
+        run: python -m unittest discover -s tests -v
       - name: Python syntax
-        run: python -m compileall -q tools
+        run: python -m compileall -q tools scripts tests
       - name: Shell syntax
         shell: bash
         run: for file in scripts/*.sh; do bash -n "$file" || exit; done
