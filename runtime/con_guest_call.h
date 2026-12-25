@@ -25,7 +25,7 @@ namespace con::guestcall
         float real = 0.0f;
     };
 
-    void request(Request request);
-    bool take(Result &result);
+    void request(std::vector<Request> requests);
+    std::vector<Result> take();
     void frame(uint8_t *rdram, R5900Context *ctx, Runtime *rt);
 }

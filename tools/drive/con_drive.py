@@ -111,13 +111,20 @@ class Game:
     def call(self, address, *arguments):
         """Calls the game function at `address` at the next frame end: ints go to a0..t3, floats to f12..f15, bytes
         are copied below the stack and passed by address. Returns (v0, f0)."""
-        words = []
-        for a in arguments:
-            words.append(f'f{a!r}' if isinstance(a, float) else '@' + bytes(a).hex() if isinstance(a, (bytes, bytearray))
-                         else f'{a & 0xffffffff:x}')
-        reply = self.command(f'call {address:x} ' + ' '.join(words)).split()
+        return self.calls([(address, *arguments)])[0]
+
+    def calls(self, requests):
+        """Runs several calls, each (address, *arguments) as for `call`, one after the other at the same frame end."""
+        def word(a):
+            if isinstance(a, float):
+                return f'f{a!r}'
+            return '@' + bytes(a).hex() if isinstance(a, (bytes, bytearray)) else f'{a & 0xffffffff:x}'
+
+        reply = self.command('call ' + ';'.join(' '.join(map(word, request)) for request in requests)).split()[1:]
         self.frame += 1
-        return int(reply[1], 16), float(reply[2])
+        if len(reply) != 2 * len(requests) or 'none' in reply:
+            raise RuntimeError(f'calls to {[hex(request[0]) for request in requests]} did not run')
+        return [(int(value, 16), float(real)) for value, real in zip(reply[::2], reply[1::2])]
 
     def status(self):
         words = self.command('stat').split()
