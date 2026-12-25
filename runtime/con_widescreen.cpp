@@ -37,14 +37,13 @@ namespace con::widescreen
             worldSetFrustum__Fffff_0x177810(rdram, ctx, rt);
         }
 
-        void resetWorldFrustum(uint8_t *rdram, R5900Context *ctx, Runtime *rt)
+        void resetWorldFrustum(uint8_t *rdram, const R5900Context *ctx, Runtime *rt)
         {
-            const R5900Context saved = *ctx;
+            R5900Context own = *ctx; // guest code on the thread's context would stop at the next event due
             for (size_t i = 0; i < g_frustum.size(); ++i)
-                ctx->fu[12 + i] = g_frustum[i];
-            setRegU32(ctx, 29, getRegU32(ctx, 29) - kGuestFrame);
-            worldSetFrustum(rdram, ctx, rt);
-            *ctx = saved;
+                own.fu[12 + i] = g_frustum[i];
+            setRegU32(&own, 29, getRegU32(ctx, 29) - kGuestFrame);
+            worldSetFrustum(rdram, &own, rt);
         }
     }
 
