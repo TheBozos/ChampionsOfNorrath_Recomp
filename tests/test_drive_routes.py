@@ -149,6 +149,19 @@ class RouteTests(unittest.TestCase):
         self.bot.dead_ends = {(600, 0): (900.0, 0.0, True)}
         self.assertFalse(self.bot.dead_end(600, 0))
 
+    def test_raft_pickup_cannot_stop_outside_prompt_range(self):
+        self.ground(lambda x, y: True)
+        self.bot.snapshot.route_nodes.return_value = {}
+        self.bot.stand_height = Mock(return_value=21)
+        self.bot.goto, self.bot.release = Mock(), Mock()
+        self.bot.look = Mock(return_value=self.bot.snapshot)
+        self.bot.snapshot.s32.return_value = 0
+        self.bot.steer = Mock()
+        part = SimpleNamespace(x=-222, y=-1810, z=22, radius=4, flags=0, kind='ItemProp', tags={})
+        with self.assertRaises(Stuck):
+            self.bot.poke(part)
+        self.assertEqual(self.bot.goto.call_args.kwargs['short'], 50)
+
     def test_poke_goes_down_to_an_object_below_the_route_lattice(self):
         self.ground(lambda x, y: True)
         self.bot.snapshot.s32.return_value, self.bot.snapshot.route_nodes.return_value = 0, {}
