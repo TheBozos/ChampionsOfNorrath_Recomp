@@ -803,7 +803,7 @@ class Bot:
             self.release(30)
         raise Stuck(f'{name} was not led to ({x:.0f}, {y:.0f}) in {limit} frames')
 
-    def escort(self, kind, x, y, z=None, done=None, limit=40000, apart=220.0, guard=420.0):
+    def escort(self, kind, x, y, z=None, done=None, limit=40000, apart=360.0, guard=420.0):
         """Leads every character of a kind that follows the player to (x, y), all together, killing whatever comes
         within `guard` of one of them first."""
         deadline, side, out_of_reach = self.game.frame + limit, 1, {}
