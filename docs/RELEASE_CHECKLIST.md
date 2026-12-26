@@ -4,8 +4,9 @@ Use a scratch user folder for every automated run. Keep game data and generated 
 A successful build is not a publication: this checklist records what was actually verified, and the owner publishes the
 draft by hand.
 
-No version has been released. Nothing below is ticked for a release yet; the launcher, `scripts/con_build.py` and the
-release tools were ported from SoulCaliburIII_Recomp, and only what the pull request that added them says was checked.
+No version has been released. Keep these boxes open until the release candidate itself passes each check.
+Use the [gameplay checks](../README.md#gameplay-checks) for solo combat, local co-op and card saves, then
+load the copied card in each packaged game. Check that the selected character appears in the expected area.
 
 ## Source and CI
 
@@ -33,7 +34,8 @@ release tools were ported from SoulCaliburIII_Recomp, and only what the pull req
 - [ ] `ChampionsOfNorrath_Recomp-<version>-linux.tar.gz` contains one `ChampionsOfNorrath_Recomp/` folder with
   `con-launcher` (0755), passes `make_release.py --verify-zip` and its SHA-256 check, and contains no game file.
 - [ ] Linux: extract the archive, then build from the USA disc with the system's toolchain and the archive's kit; the
-  launcher's selftest drives the build, Play and close.
+  launcher's selftest drives the build, Play and close. Check both the launcher exit status and the game's
+  exit code in `selftest.log`. Repeat with the prepared game to catch shutdown races.
 
 ## Clean-PC and player acceptance
 
@@ -44,3 +46,45 @@ release tools were ported from SoulCaliburIII_Recomp, and only what the pull req
 
 The development PC can verify the build-kit flow in a VM and under Proton, but cannot prove the fresh-OS, SmartScreen or
 real high-DPI checks by itself.
+
+## Five-act window check
+
+Keep the output of the uninterrupted [campaign run](../README.md#gameplay-checks), including `run/drive.log`.
+Use the checkpoint frame recorded in the log. The window runner counts from boot even when loading a state.
+For each step below, run both aspect settings with the same window size and render scale.
+
+| Step | Checkpoint | Things to look for |
+|---|---|---|
+| 01 | `kelethin_guard` | Bridges, lamps, player shadow and talk prompt |
+| 40 | `gnomehub_lava` | Lava, rock edges and area title |
+| 89 | `desert_temple` | Lit stonework and room boundaries |
+| 110 | `elfhub_gol` | Firelight and talk prompt |
+| 140 | `hate4_barrier` | Spell effects and remaining seals counter |
+
+For example, from the repository root with the Linux window build and the gameplay checks' environment:
+
+```sh
+set -eu
+campaign=build/campaign
+for step in 01 40 89 110 140; do
+    set -- "$campaign"/campaign_"$step"_*.state
+    test "$#" -eq 1 && test -f "$1" || exit 1
+    frame=$(grep -F "/$(basename "$1") (frame " "$campaign/run/drive.log" | sed -E 's/.*frame ([0-9]+),.*/\1/')
+    test -n "$frame"
+    for aspect in off 16:9; do
+        dir=$(mktemp -d)
+        printf '[video]\nwidescreen=%s\npause_in_background=off\n' "$aspect" > "$dir/video.ini"
+        echo "$step $aspect $dir"
+        PS2X_USER_DIR="$dir" build/bozo/con --elf "$CON_DRIVE_ELF" --iso "$CON_DRIVE_ISO" \
+            --load-state "$1" --width 1280 --height 720 --no-vsync --no-sound \
+            --capture-dir "$dir" --capture-frames "$((frame + 38))" --quit-after "$((frame + 600))" \
+            > "$dir/game.log" 2>&1
+    done
+done
+```
+
+Check the actual capture dimensions. A tiling window manager can resize the window. At 16:9 the view should
+extend on both sides while the interface stays in the central 4:3 region. Compare the game rate, presentation
+rate and intervals over 20 ms separately. Exclude the first timing sample from steady-state measurements
+because it includes the capture. Repeat on the target display with the player's usual sync settings before
+judging smoothness.

@@ -27,7 +27,11 @@ Not an emulator: the game's own MIPS R5900 code, rebuilt as a native program, dr
 **Bring-up. It draws the game natively, headless and in a window.** The [scripted gameplay checks](#gameplay-checks)
 took one character from a new game through all five acts to the ending in one headless run. The bot completed
 all 146 steps with Invulnerable and One-hit kill enabled. It retried five steps in place and never loaded a
-checkpoint. Play by hand, a run without cheats and listening checks remain open.
+checkpoint. The full campaign still needs a run without cheats, hands-on play and listening checks.
+
+With cheats off, a solo character took damage, died, respawned and completed the first quest across two
+memory-card saves and restarts. Parties of two, three and four local players also completed the quest.
+Every character gained XP, reached level 2 and received the next quest in Greater Faydark.
 
 Separate tests loaded all 63 warp destinations with a live player and 3D draws, exercised one quest sequence in each
 later act and checked independent movement with two to four virtual controllers in Kelethin.
@@ -47,9 +51,9 @@ Everything runs native, with no emulated GS, VU or IOP hardware and nothing read
 | 3D: native meshes | 🔧 level geometry lit by the level's point lights (torch pools on the floors), scenery models and lit, skinned characters with their equipment and particle sprites (torch fire, embers, glows) draw with the game's camera, spark lines and web strands, heat haze, glow halos, spell glows (healing shafts, the recall column) and weapon trails included, character shadows and environment-mapped surfaces, water tiles and floor decals (blood pools, splats, scorch marks) |
 | 2D, menus and HUD | 🔧 the game's sprite and font calls drawn natively, menus, dialogs, slider and highlight boxes, cinematic letterbox bars and screen fades show, and the automap (full screen and corner), with its fog of war, markers and icons |
 | Movies | ✅ none needed: the game's cutscenes run in its engine, and its only movie is an online-mode promo |
-| Window | 🔧 runs on a desktop GPU (OpenGL) at 60 game frames a second through character creation, cutscenes and Kelethin; not played by hand yet |
-| Widescreen | 🔧 The Video tab's Widescreen option shows more of the world at 16:9 and keeps the HUD centred at 4:3 (`CON_WIDESCREEN=1` headless). Verified in Kelethin in an OpenGL window and across save-state loads. |
-| Windows build | 🔧 CI compiles the engine, CoN's tests and every source of the game itself on Windows (MSYS2 UCRT64), the game's against a stand-in for the code generated from the disc. A game cross-built from Linux (llvm-mingw) runs under Wine: `con-headless.exe` reaches Kelethin with the same memory image as the Linux build, and `norrath.exe` plays from start-up through a new game into Kelethin at 60 game frames a second. Not run on Windows itself yet |
+| Window | 🔧 OpenGL kept the game simulation near 60 frames/s at one checkpoint in each act. Kelethin showed fewer pictures, especially in widescreen. Frame pacing on a physical display still needs testing. |
+| Widescreen | 🔧 The Video tab's Widescreen option shows more of the world at 16:9 and keeps the HUD centred at 4:3 (`CON_WIDESCREEN=1` headless). Checked at [one checkpoint in each act](docs/RELEASE_CHECKLIST.md#five-act-window-check) and across save-state loads. |
+| Windows build | 🔧 Windows CI compiles the game sources against a stand-in for the code generated from the disc. Under Wine, the packaged Windows kit built `norrath.exe` offline from the USA disc and the launcher started it. The llvm-mingw cross-build also reached Kelethin under Wine with the same headless memory image as Linux. A native Windows playthrough is still pending. |
 
 ✅ works · 🔧 in progress · ⏳ not reached yet
 
@@ -97,7 +101,7 @@ cmake --build build/bozo --target con-headless
 build/bozo/con-headless --elf game/SLUS_205.65 --iso game/disc.iso --frames 3000 --print
 ```
 
-For the window, configure with `-DCON_WINDOW=ON` and build the `con` target. It takes `--iso`, or `disc.iso` beside the ELF.
+For the window, configure with `-DCON_WINDOW=ON` and build `norrath` on Windows or `con` on Linux. It takes `--iso`, or `disc.iso` beside the ELF.
 
 The run prints what the game logs and why it stopped. Without input it stays in the start-up screens; `--pad-script`
 takes a frame-keyed script (`frame:BUTTON/frames`, with upper-case button names, such as `300:START/8`).
@@ -194,7 +198,26 @@ of the campaign (`whichAct == -2`) after leaving the last battle.
 python3 tools/drive/routes/campaign.py build/campaign
 ```
 
-Run the multiplayer, warp and quest checks separately.
+For normal combat, card saves and local co-op, give each run a new directory. The script disables the cheat
+switches, starts at the title screen and refuses an existing output directory.
+
+```sh
+python3 tools/drive/routes/playcheck.py build/solo
+python3 tools/drive/routes/playcheck.py build/party2 --players 2
+python3 tools/drive/routes/playcheck.py build/party3 --players 3
+python3 tools/drive/routes/playcheck.py build/party4 --players 4
+```
+
+Solo play checks damage, death and respawn with an active quest. It saves at a save point, copies the card
+folder to another profile and launches the game again. After loading through the title menu it finishes the
+quest, overwrites the slot and loads it in a third process. Both loads compare the character name, level, XP,
+gold, maximum health, area, quest log and story flags. The game then enters Greater Faydark and takes the next
+quest. This exercises the port's folder cards. Keep your own saves separate.
+
+The co-op runs steer each follower around bends using the leader's recent positions. They check the first
+quest, XP and the next quest on every character. These checks use virtual controllers.
+
+Run the independent movement, warp and quest checks separately.
 
 ```sh
 python3 tools/drive/routes/coop.py build/coop --players 4
