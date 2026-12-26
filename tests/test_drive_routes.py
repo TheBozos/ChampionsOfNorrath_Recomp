@@ -11,7 +11,7 @@ import con_game as game
 import con_route
 from con_bot import Bot, Stuck, ahead
 from con_drive import Game
-from routes import act1, act2, act3, act4, act5, campaign, coop, levels
+from routes import act1, act2, act3, act4, act5, campaign, coop, levels, playcheck
 
 
 class ControllerTests(unittest.TestCase):
@@ -43,6 +43,44 @@ class ControllerTests(unittest.TestCase):
         client.read.side_effect = [struct.pack('<2f', x, 0) for x in [0, 0, 50, 20]]
         with self.assertRaises(AssertionError), patch('builtins.print'):
             coop.check_pads(client, [10, 20])
+
+
+class PlaycheckTests(unittest.TestCase):
+    def test_follower_steers_around_the_bend_and_resets_on_load(self):
+        client = playcheck.PartyGame.__new__(playcheck.PartyGame)
+        client.command = Mock()
+        snapshot = Mock()
+        snapshot.busy.return_value = ''
+        snapshot.camera_yaw.return_value = 0
+        snapshot.level.return_value = 'kelethin'
+        lead = SimpleNamespace(object=1, x=0, y=0, z=0)
+        follower = SimpleNamespace(object=2, x=0, y=0, z=0)
+        snapshot.players.return_value = [lead, follower]
+        client.follow(SimpleNamespace(snapshot=snapshot))
+        for lead.x, lead.y in [(0, 0), (0, 35), (0, 70), (40, 70), (80, 70), (140, 70)]:
+            client.pad('CROSS', lx=255)
+        x, y = game.stick_toward(0, 0, 70)
+        client.command.assert_called_with(f'pad 1 4000 {round(x)} {round(y)} 128 128')
+        snapshot.level.return_value = 'faydark1'
+        snapshot.busy.return_value = 'loading'
+        client.pad()
+        self.assertFalse(client.trail)
+        client.command.assert_called_with('pad 1 0 128 128 128 128')
+
+    def test_each_party_member_must_earn_xp_and_advance(self):
+        bot = Mock()
+        party = [SimpleNamespace(slot=i, object=i + 1, dead=False, health=53, level=2, experience=1000,
+                                 quests=Mock(return_value=[playcheck.ARMOR])) for i in range(2)]
+        bot.look.return_value.players.return_value = party
+        with patch('builtins.print'):
+            playcheck.check_party(bot, 2, playcheck.ARMOR)
+            party[1].experience = 0
+            with self.assertRaises(AssertionError):
+                playcheck.check_party(bot, 2, playcheck.ARMOR)
+            party[1].experience = 1000
+            party[1].quests.return_value = [playcheck.HUNT]
+            with self.assertRaises(AssertionError):
+                playcheck.check_party(bot, 2, playcheck.ARMOR)
 
 
 class RouteTests(unittest.TestCase):
