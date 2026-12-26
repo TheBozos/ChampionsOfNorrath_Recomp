@@ -247,6 +247,20 @@ class RouteTests(unittest.TestCase):
         data[game.GATE_MENU] = 2
         self.assertEqual(snapshot.gate_destinations(), ['kerriel'])
 
+    def test_retry_escort_in_the_dungeon_before_waiting_for_farewell(self):
+        bot = Mock()
+        bot.snapshot.level.return_value = 'hate2'
+        bot.flag.return_value = 1
+
+        def finish_trip(current, step):
+            self.assertIs(step, act5.hate2_souls)
+            current.snapshot.level.return_value = 'airhub'
+
+        with patch.object(con_route, 'play', side_effect=finish_trip) as play:
+            act5.airhub_souls(bot)
+        play.assert_called_once_with(bot, act5.hate2_souls)
+        bot.await_flag.assert_called_once_with('hp_soulsAlive', 0)
+
     def test_leaving_hate_is_only_a_win_after_the_ending(self):
         bot = Mock()
         bot.snapshot.level.return_value = 'actintro'
