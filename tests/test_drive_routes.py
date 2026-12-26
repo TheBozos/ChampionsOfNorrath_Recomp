@@ -227,6 +227,26 @@ class RouteTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             act3.beachhub_davel(bot)
 
+    def test_kerriel_gate_is_unlocked_before_leaving_the_island(self):
+        bot = Mock()
+        bot.snapshot.unlocked_gates.side_effect = [['beachhub'], ['beachhub', 'kerriel']]
+        bot.find.return_value = [SimpleNamespace(x=4215, y=-720, z=0)]
+        with patch.object(act3, 'leave_by') as leave:
+            act3.kerriel_caves(bot)
+        bot.goto.assert_called_once()
+        leave.assert_called_once()
+        self.assertEqual(bot.snapshot.unlocked_gates.call_count, 2)
+
+    def test_unlocked_gates_are_available_before_opening_the_menu(self):
+        data = bytearray(game.GATE_NAMES + 2 * game.GATE_NAME_SIZE)
+        data[game.GATE_COUNT] = 1
+        data[game.GATE_NAMES:game.GATE_NAMES + 7] = b'kerriel'
+        snapshot = game.Snapshot(data, {})
+        self.assertEqual(snapshot.unlocked_gates(), ['kerriel'])
+        self.assertEqual(snapshot.gate_destinations(), [])
+        data[game.GATE_MENU] = 2
+        self.assertEqual(snapshot.gate_destinations(), ['kerriel'])
+
     def test_leaving_hate_is_only_a_win_after_the_ending(self):
         bot = Mock()
         bot.snapshot.level.return_value = 'actintro'
