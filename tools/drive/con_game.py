@@ -13,9 +13,12 @@ DIALOG, DIALOG_OPTIONS_SHOWN, DIALOG_OPTION_COUNT, DIALOG_OPTION, DIALOG_OPTION_
     0x486B80, 0x486B24, 0x486B64, 0x486B34, 0x7D0CA0)
 CUTSCENE, LOADING_SCREEN, LOADING, LEVEL_LOADING = 0x484318, 0x4866CC, 0x486680, 0x484CD4
 POKE_PROMPT, CONTROL_PAUSED, FRAME_NUMBER = 0x4085E0, 0x483F1C, 0x4844A4
+SHOP = GP - 0x3AC4
+GATE_MENU, GATE_CHOICE, GATE_COUNT, GATE_NAMES, GATE_NAME_SIZE = GP - 0xC62, GP - 0xC64, GP - 0xC50, 0x8D60E0, 0x20
 HELP_MESSAGE, HELP_MESSAGES = 0x483F55, 0x483F38
 ROUTE_NODES, ROUTE_NODE_SIZE, ROUTE_NODE_LIMIT, ROUTE_NODE_HEIGHT, ROUTE_NODE_COUNT = 0x438F08, 0x40, 512, 36.0, 0x48655C
-PLOT_ROUTE, FIND_HEIGHT = 0x17D5C0, 0x176378
+HIDDEN, PROP_STATE, ITEM_MODEL = 0x8, 0x178, 0x64
+PLOT_ROUTE, FIND_STAND_HEIGHT, CAN_PASS, CLIP_MOTION = 0x17D5C0, 0x175FE0, 0x176E88, 0x1770F8
 YAW_OFFSET = 0x41C2
 
 DEAD, CREATURE, PLAYER, POKEABLE = 0x8, 0x20, 0x40, 0x100000
@@ -126,8 +129,15 @@ class Snapshot:
                     out[link][3].append(index)
         return out
 
+    def gate_destinations(self):
+        """The levels the open jump gate menu lists; [] while it is closed."""
+        if self.u8(GATE_MENU) != 2:
+            return []
+        return [self.text(GATE_NAMES + GATE_NAME_SIZE * i) for i in range(self.s8(GATE_COUNT))]
+
     def busy(self):
-        """Why the player has no control: 'cutscene', 'loading', 'dialog', 'message' (a box to confirm), or ''."""
+        """Why the player has no control: 'cutscene', 'loading', 'dialog', 'message' (a box to confirm), 'shop',
+        or ''."""
         if self.s8(LOADING_SCREEN) or self.u32(LOADING) or self.u32(LEVEL_LOADING):
             return 'loading'
         if self.s8(CUTSCENE):
@@ -136,6 +146,8 @@ class Snapshot:
             return 'dialog'
         if self.s8(HELP_MESSAGE) or self.u32(HELP_MESSAGES):
             return 'message'
+        if self.u32(SHOP):
+            return 'shop'
         return ''
 
 
@@ -155,7 +167,7 @@ class Object:
         if self._tags is None:
             self._tags = {}
             at = self.snapshot.u32(self.address + 0x2C)
-            for i in range(40):
+            for i in range(160):
                 if not 0x100000 <= at < 0x2000000:
                     break
                 text = self.snapshot.text(self.snapshot.u32(at + i * 4), 120)
@@ -180,7 +192,17 @@ class Object:
     @property
     def monster(self):
         return (self.flags & (CREATURE | PLAYER | DEAD)) == CREATURE and not self.snapshot.s16(self.address + 0x318) \
-            and self.health > 0 and not self.snapshot.unpack('Q', self.address + 0xA0)[0] & 0x4000800
+            and not self.snapshot.u8(self.address + 0x23A) & HIDDEN and self.health > 0 and not self.snapshot.unpack('Q', self.address + 0xA0)[0] & 0x4000800
+
+    @property
+    def state(self):
+        """The state of an AutoProp: 0 until it is used or broken."""
+        return self.snapshot.s32(self.address + PROP_STATE)
+
+    @property
+    def item(self):
+        """What an ItemProp is: the item it was placed as, or the model of one a monster dropped."""
+        return self.tags.get('item', '').split('+')[0] or self.snapshot.text(self.address + ITEM_MODEL, 32).split('.')[0]
 
     @property
     def pokeable(self):

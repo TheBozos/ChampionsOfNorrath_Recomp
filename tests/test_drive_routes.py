@@ -34,6 +34,7 @@ class RouteTests(unittest.TestCase):
         self.bot.me = lambda: SimpleNamespace(x=0, y=0, z=0)
         self.bot.avoid = {}
         self.bot.blockers = []
+        self.bot.walls = []
         self.bot.spared = set()
 
     def test_lattice_filters_invalid_links_and_adds_reverse_links(self):
@@ -62,20 +63,27 @@ class RouteTests(unittest.TestCase):
         path = self.bot.lattice_path(2600, 0)
         self.assertEqual(path[-1], (2600, 0))
 
-    def test_ground_search_routes_around_a_missing_floor(self):
-        def height(address, world, point, radius):
-            x, y, _ = struct.unpack('<3f', point)
-            return 0, -1000000 if x == 256 and abs(y) <= 64 else 0
+    def ground(self, solid):
+        def answer(requests):
+            for address, _, point, *rest in requests:
+                x, y, _ = struct.unpack('<3f', point)
+                if address == game.CAN_PASS:
+                    yield int(solid(*struct.unpack('<3f', rest[0])[:2])), 0.0
+                elif address == game.CLIP_MOTION:
+                    dx, dy, _ = struct.unpack('<3f', rest[0])
+                    yield 0, float(solid(x + dx, y + dy))
+                else:
+                    yield 0, 0.0 if solid(x, y) else -1000000.0
 
-        self.bot.game = Mock()
-        self.bot.game.call.side_effect = height
-        self.bot.ground = {}
+        self.bot.game, self.bot.log = Mock(frame=0), Mock()
+        self.bot.game.calls.side_effect = lambda requests: list(answer(requests))
+        self.bot.snapshot.objects.return_value = []
+
+    def test_ground_search_routes_around_a_missing_floor(self):
+        self.ground(lambda x, y: not (200 < x < 300 and abs(y) <= 100))
         path = self.bot.ground_path(960, 0)
-        self.assertTrue(any(x == 256 and abs(y) >= 128 for x, y in path))
-        self.assertLessEqual(abs(path[-1][0] - 960), 64)
-        self.bot.game.call.reset_mock()
-        self.assertEqual(self.bot.ground_path(960, 0), path)
-        self.bot.game.call.assert_not_called()
+        self.assertTrue(any(200 < x < 300 and abs(y) > 100 for x, y in path))
+        self.assertEqual(path[-1], (960, 0))
 
     def test_large_gap_only_bridges_disconnected_parts(self):
         nodes = {0: (0, 0, 0, []), 1: (1600, 0, 0, [2]), 2: (1800, 0, 0, [1])}
