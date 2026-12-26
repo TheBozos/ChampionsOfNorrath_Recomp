@@ -1,3 +1,4 @@
+import math
 import os
 import struct
 import sys
@@ -161,6 +162,22 @@ class RouteTests(unittest.TestCase):
         exact = [c.args[:3] for c in self.bot.goto.call_args_list if c.kwargs.get('exact')]
         self.assertEqual(exact, [(100.0, 0.0, -114.0)])
         self.bot.steer.assert_called_with(100.0, 0.0)
+
+    def test_ladder_approach_accepts_the_seabed_below_the_route_nodes(self):
+        self.ground(lambda x, y: True)
+        blocker = SimpleNamespace(kind='Blocker', radius=24, distance=lambda x, y: math.hypot(x - 100, y - 45))
+        self.bot.snapshot.objects.return_value = [blocker]
+        self.bot.snapshot.route_nodes.return_value = {0: (100, 0, -117, [])}
+        self.bot.stand_height = Mock(return_value=-208)
+        self.bot.goto = Mock()
+        self.bot.release = Mock()
+        self.bot.look = Mock()
+        self.bot.look.return_value.level.return_value = 'oceanc2'
+        target = SimpleNamespace(x=100, y=0, z=-208, radius=24, flags=0, tags={'icon': 'ladddown'})
+        self.bot.poke(target)
+        approach = self.bot.goto.call_args_list[0]
+        self.assertEqual(approach.args[:3], (100, -120, None))
+        self.assertTrue(approach.kwargs['exact'])
 
     def test_new_route_does_not_turn_back_to_the_point_behind(self):
         route = [(0, 0), (600, 0), (600, 400)]
