@@ -155,7 +155,7 @@ class RouteTests(unittest.TestCase):
         self.bot.floor_at, self.bot.stand_height = Mock(return_value=0.0), Mock(return_value=-114.0)
         self.bot.release, self.bot.steer, self.bot.look = Mock(), Mock(), Mock(return_value=self.bot.snapshot)
         self.bot.goto = Mock(return_value=False)
-        target = SimpleNamespace(x=100.0, y=0.0, z=-128.0, radius=24.0, flags=0, tags={'icon': 'ladddown'},
+        target = SimpleNamespace(x=100.0, y=0.0, z=-128.0, radius=24.0, flags=0, kind='PushTrigger', tags={'icon': 'ladddown'},
                                  distance=lambda x, y: 100.0)
         with self.assertRaises(Stuck):
             self.bot.poke(target)
@@ -173,7 +173,7 @@ class RouteTests(unittest.TestCase):
         self.bot.release = Mock()
         self.bot.look = Mock()
         self.bot.look.return_value.level.return_value = 'oceanc2'
-        target = SimpleNamespace(x=100, y=0, z=-208, radius=24, flags=0, tags={'icon': 'ladddown'})
+        target = SimpleNamespace(x=100, y=0, z=-208, radius=24, flags=0, kind='PushTrigger', tags={'icon': 'ladddown'})
         self.bot.poke(target)
         approach = self.bot.goto.call_args_list[0]
         self.assertEqual(approach.args[:3], (100, -120, None))

@@ -704,7 +704,8 @@ class Bot:
                 except Stuck as error:
                     self.log(f'  {error}')
                     continue
-            self.goto(x, y, target.z, 26.0 if front else 30.0, limit=limit, dialog=dialog, until=ready, short=250.0)
+            self.goto(x, y, target.z, 26.0 if front else 30.0, limit=limit, dialog=dialog, until=ready,
+                      short=reach if target.kind == 'ItemProp' else 250.0)
             for attempt in range(10):
                 self.release(4)
                 if self.look().level() != level:
