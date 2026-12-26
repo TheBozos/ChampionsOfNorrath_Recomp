@@ -31,6 +31,8 @@ def leave(bot, target, level, limit):
     if bot.look().level() == here:
         bot.travel(level)
     bot.settle()
+    if not bot.snapshot.level().startswith(level):
+        raise RuntimeError(f'expected exit to {level}, arrived in {bot.snapshot.level()}')
 
 
 def leave_by(bot, action, level, limit=12000):

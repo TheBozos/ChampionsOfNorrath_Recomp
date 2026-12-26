@@ -223,7 +223,7 @@ class Bot:
         portal that takes the player along when touched."""
         objects = self.snapshot.objects()
         return ([(o.x, o.y, o.radius + 14.0) for o in objects if o.kind == 'Blocker' and o.radius > 0 and 'standable' not in o.tags]
-                + [(o.x, o.y, o.radius + 50.0) for o in objects if o.kind == 'JumpGate' and o.tags.get('hurt') == '1'])
+                + [(o.x, o.y, o.radius + 120.0) for o in objects if o.kind == 'JumpGate' and o.tags.get('hurt') == '1'])
 
     def blocked(self, ax, ay, bx, by, short=0.0):
         """Whether the straight walk from a to b crosses a Blocker: the collision circles of scenery put there at run
