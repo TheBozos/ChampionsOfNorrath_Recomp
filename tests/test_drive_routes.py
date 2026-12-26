@@ -280,6 +280,22 @@ class RouteTests(unittest.TestCase):
         data[game.GATE_MENU] = 2
         self.assertEqual(snapshot.gate_destinations(), ['kerriel'])
 
+    def test_hate_gate_round_trip_precedes_the_first_escort(self):
+        bot = Mock()
+        bot.snapshot.level.side_effect = ['hate1', 'hate4']
+        with patch.object(act5, 'leave_by') as leave, patch.object(act5, 'jump') as jump:
+            act5.hate1_leave(bot)
+        leave.assert_called_once_with(bot, 'newWorld8f15', 'hate4', limit=40000)
+        self.assertEqual(jump.call_args_list, [call(bot, 'airhub', limit=20000), call(bot, 'hate4', limit=20000)])
+
+    def test_interrupted_gate_round_trip_resumes_in_airhub(self):
+        bot = Mock()
+        bot.snapshot.level.return_value = 'airhub'
+        with patch.object(act5, 'leave_by') as leave, patch.object(act5, 'jump') as jump:
+            act5.hate1_leave(bot)
+        leave.assert_not_called()
+        jump.assert_called_once_with(bot, 'hate4', limit=20000)
+
     def test_retry_escort_in_the_dungeon_before_waiting_for_farewell(self):
         bot = Mock()
         bot.snapshot.level.return_value = 'hate2'
