@@ -700,7 +700,7 @@ class Bot:
                 try:
                     self.goto(side[0], side[1], side[2], 16.0 if side[2] is None else 45.0,
                               limit=limit if side[2] is None else min(limit, 2400), dialog=dialog, until=ready,
-                              exact=side == (x, y, foot))
+                              exact=side[2] is None or side == (x, y, foot))
                 except Stuck as error:
                     self.log(f'  {error}')
                     continue
