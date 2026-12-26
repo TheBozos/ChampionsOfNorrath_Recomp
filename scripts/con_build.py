@@ -112,7 +112,6 @@ def release_of(boot, sha1=None):
 
 # FetchContent sources (BozoEngine's runtime/CMakeLists.txt): <name>-src in the kit's deps/.
 FETCH_NAMES = ['sdl3', 'imgui']
-GAME_TARGET = 'con'
 GAME_EXE = 'norrath' if os.name == 'nt' else 'con'  # CON is a reserved file name on Windows
 EXE = '.exe' if os.name == 'nt' else ''
 KIT_MANIFEST = 'kit_manifest.json'
@@ -744,7 +743,7 @@ class Build:
         self.cmake_build_targets('con_recompile', percent=ninja_percent)
 
     def step_compile(self):
-        self.cmake_build_targets(GAME_TARGET, percent=ninja_percent)
+        self.cmake_build_targets(GAME_EXE, percent=ninja_percent)
 
     def exe_path(self):
         return os.path.join(self.cmake_build, GAME_EXE + EXE)

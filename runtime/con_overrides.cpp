@@ -5,6 +5,7 @@
 #include "con_widescreen.h"
 
 #include "bozo/context.h"
+#include "bozo/libs/libraries.h"
 #include "bozo/port.h"
 
 #include <cstdint>
@@ -41,6 +42,7 @@ namespace
     constexpr uint32_t kInitVif = 0x0018F118u;
     constexpr uint32_t kWaterStep = 0x00187798u;
 
+    constexpr uint32_t kMcOpen = 0x002E0F78u;
     constexpr uint32_t kLgKbMInit = 0x002E6ED0u;
     constexpr uint32_t kLgAudEnumHint = 0x002EA150u;
     constexpr uint32_t kLgReturnZero[] = {
@@ -63,6 +65,16 @@ namespace
     void returnVoid(uint8_t *, R5900Context *ctx, Runtime *)
     {
         ctx->pc = getRegU32(ctx, 31);
+    }
+
+    void openCardFile(uint8_t *, R5900Context *ctx, Runtime *rt)
+    {
+        // CoN's card queue treats any nonzero open result as an error and uses descriptor zero.
+        auto &mc = bozo::port::libraries(rt).mc;
+        mc.nextDescriptor = 0;
+        while (mc.files.contains(mc.nextDescriptor))
+            ++mc.nextDescriptor;
+        bozo::port::callLibrary(rt, ctx, kMcOpen);
     }
 
     void keyboardAbsent(uint8_t *, R5900Context *ctx, Runtime *)
@@ -101,6 +113,7 @@ namespace
         con::widescreen::install(runtime);
         runtime.registerFunction(kWaterStep, &waterStep);
         runtime.registerFunction(kInitVif, &returnVoid);
+        runtime.registerFunction(kMcOpen, &openCardFile);
         runtime.registerFunction(kLgKbMInit, &keyboardAbsent);
         runtime.registerFunction(kLgAudEnumHint, &headsetHintNone);
         for (uint32_t address : kLgReturnZero)

@@ -38,6 +38,13 @@ Nothing is released yet. What the port does so far, from your own USA disc (SLUS
   itself compiled on both (`con_compile_check`, against a stand-in for the code generated from the disc).
 
 ### Fixed
+- Memory card saves could leave an empty slot and icon files. Saving, overwriting and loading a character now
+  work across restarts. Windows builds also preserve slot names when reopening a folder card on a mapped
+  drive under Wine.
+- Windows disc builds now keep the drive letter in audio module paths and use `norrath` for the CMake target,
+  avoiding a reserved device name in the build directory.
+- The launcher's self-test asks the game to close once. Repeated close requests could interrupt a clean
+  shutdown and report exit code 143 on Linux.
 - Timer events could interrupt game functions called by the automap, cheats and widescreen view and crash the game.
   These calls now use a copy of the processor context.
 - Fire glows draw behind the flames so the translucent glow no longer dims the bright centre.
