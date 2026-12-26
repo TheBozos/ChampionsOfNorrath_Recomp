@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <sstream>
 
@@ -34,8 +35,7 @@ namespace con::drive
         bool parseCall(const std::string &text, con::guestcall::Request &request)
         {
             std::istringstream in(text);
-            in >> std::hex >> request.address;
-            if (!request.address)
+            if (!(in >> std::hex >> request.address) || !request.address)
                 return false;
             std::string word;
             size_t integers = 0, floats = 0;
@@ -216,8 +216,10 @@ namespace con::drive
         {
             std::string path;
             std::getline(in >> std::ws, path);
-            std::FILE *file = path.empty() ? nullptr : std::fopen(path.c_str(), "r+b");
-            if (!file && !path.empty())
+            std::error_code error;
+            const bool reuse = std::filesystem::file_size(path, error) == kRamSize;
+            std::FILE *file = path.empty() ? nullptr : std::fopen(path.c_str(), reuse ? "r+b" : "wb");
+            if (!file && reuse)
                 file = std::fopen(path.c_str(), "wb");
             if (!file)
             {
@@ -233,15 +235,15 @@ namespace con::drive
         {
             std::vector<con::guestcall::Request> requests;
             std::string group;
-            while (std::getline(in, group, ';'))
+            do
             {
                 requests.emplace_back();
-                if (!parseCall(group, requests.back()))
+                if (!std::getline(in, group, ';') || !parseCall(group, requests.back()))
                 {
                     reply("error call ADDRESS [HEX | @HEXBYTES | fFLOAT]... [; ADDRESS ...]");
                     return true;
                 }
-            }
+            } while (!in.eof());
             con::guestcall::request(std::move(requests));
             awaitingCall_ = true;
             return false;
