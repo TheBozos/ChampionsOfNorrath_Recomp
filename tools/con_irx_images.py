@@ -19,7 +19,7 @@ def main():
              '    std::vector<bozo::native::irx::Image> images()', '    {',
              '        std::vector<bozo::native::irx::Image> out;']
     for arg in sys.argv[3:]:
-        path, _, flag = arg.partition(':')
+        path = arg.removesuffix(':libsd')
         m = Module(path)
         exports, imports = m.tables()
         data = ','.join(str(b) for b in m.image)
@@ -31,7 +31,7 @@ def main():
                                                           for a, (lib, n) in sorted(imports.items())) + '},')
         lines.append('                           {' + ', '.join(f'{{0x{a:x}u, "{lib}", {n}}}'
                                                           for a, (lib, n) in sorted(exports.items())) + '},')
-        lines.append(f'                           {"true" if flag == "libsd" else "false"}}});')
+        lines.append(f'                           {"true" if path != arg else "false"}}});')
         lines.append('        }')
     lines += ['        return out;', '    }', '}', '']
     text = '\n'.join(lines)
