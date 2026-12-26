@@ -288,6 +288,17 @@ class RouteTests(unittest.TestCase):
         leave.assert_called_once()
         self.assertEqual(bot.snapshot.unlocked_gates.call_count, 2)
 
+    def test_kerriel_ignores_a_nearer_cave_trigger_above_the_floor(self):
+        bot = Mock()
+        bot.snapshot.unlocked_gates.return_value = ['kerriel']
+        high = SimpleNamespace(x=526, y=647, z=184)
+        low = SimpleNamespace(x=608, y=1017, z=0)
+        bot.find.return_value = [high, low]
+        bot.floor_at.return_value = 0
+        with patch.object(con_route, 'leave') as leave:
+            act3.kerriel_caves(bot)
+        leave.assert_called_once_with(bot, low, 'islcaves', limit=30000)
+
     def test_unlocked_gates_are_available_before_opening_the_menu(self):
         data = bytearray(game.GATE_NAMES + 2 * game.GATE_NAME_SIZE)
         data[game.GATE_COUNT] = 1
