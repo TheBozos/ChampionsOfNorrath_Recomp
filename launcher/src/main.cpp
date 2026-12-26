@@ -2002,7 +2002,7 @@ struct Selftest
         steps.push_back({"french settings", [](App &app, double) { app.tab = Tab::Settings; return true; }});
         steps.push_back(shot("14-settings-fr"));
         steps.push_back({"english", [](App &app, double) { g_fr = false; app.tab = Tab::Play; return true; }});
-        steps.push_back({"play", [this](App &app, double t)
+        steps.push_back({"play", [this, closeRequested = false](App &app, double t) mutable
                          {
                              if (t == 0.0)
                              {
@@ -2017,10 +2017,12 @@ struct Selftest
                                  }
                                  return false;
                              }
-                             if (app.gameRunning && t >= playSeconds && t < playSeconds + 0.1)
+                             if (app.gameRunning && t >= playSeconds && !closeRequested)
+                             {
+                                 closeRequested = true;
                                  say("asking the game to close");
-                             if (app.gameRunning && t >= playSeconds)
                                  app.game.requestClose();
+                             }
                              if (app.gameRunning && t >= playSeconds + 30)
                              {
                                  say("the game did not close: ending it");
