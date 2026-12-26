@@ -38,6 +38,14 @@ def release_zip(path, extra=()):
 
 
 class BuildTests(unittest.TestCase):
+    def test_compile_uses_the_platform_executable_stem_as_target(self):
+        build = con_build.Build.__new__(con_build.Build)
+        for target in ('con', 'norrath'):
+            with self.subTest(target=target), patch.object(con_build, 'GAME_EXE', target), \
+                    patch.object(build, 'cmake_build_targets') as compile_targets:
+                build.step_compile()
+                compile_targets.assert_called_once_with(target, percent=con_build.ninja_percent)
+
     def test_configure_starts_afresh_after_a_toolchain_change(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
