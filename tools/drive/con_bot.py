@@ -345,6 +345,19 @@ class Bot:
                         return points + [(float(x), float(y))]
         return self.lattice_path(x, y, z, close)
 
+    def ramp_to(self, target):
+        """Finds a climb whose upper end has a walkable path to the target, even beyond the last route node."""
+        nodes = self.snapshot.route_nodes()
+        for top in nodes.values():
+            if abs(top[2] - target.z) > 30:
+                continue
+            feet = [nodes[i] for i in top[3] if top[2] - nodes[i][2] > 55]
+            if feet and self.ground_search(GROUND_STEPS[0], target.x, target.y, target.z, limit=2500, origin=top[:3]):
+                me = self.me()
+                foot = min(feet, key=lambda n: math.hypot(n[0] - me.x, n[1] - me.y))
+                return foot[:3], top[:3]
+        return None
+
     def ground_path(self, x, y, z=None, near=60.0, thorough=True):
         """A way to (x, y) over the level's floor, for a level (or a part of one) without a route lattice, around the
         spots where the player stalled before if there is one. When `thorough`, looks again in small steps, which
@@ -363,16 +376,17 @@ class Bot:
                      f'{self.game.frame - frame} frames')
         return []
 
-    def ground_search(self, size, x, y, z=None, near=60.0, walls=(), limit=40000):
+    def ground_search(self, size, x, y, z=None, near=60.0, walls=(), limit=40000, origin=None):
         """A way to (x, y) in steps of `size`, by the game's own tests of where a character stands and what stops it.
         [] when there is none."""
         me, world = self.me(), self.snapshot.u32(G.WORLD)
+        start_x, start_y, start_z = origin or (me.x, me.y, me.z)
         self.game.pad()
         blocked = self.barriers()
         blocked = [b for b in [*blocked, *walls] if math.hypot(b[0] - x, b[1] - y) > 90]
 
         def place(cell):
-            return me.x + cell[0] * size, me.y + cell[1] * size
+            return start_x + cell[0] * size, start_y + cell[1] * size
 
         def point(cell, height):
             return struct.pack('<3f', *place(cell), height)
@@ -401,7 +415,7 @@ class Bot:
                 yield share >= 1 and high - low <= 12
 
         above, foot, allowed = (20, 6.0, strides) if size > 12 else (60, 8.0, shuffles)
-        queue, came, floors = [(0.0, 0.0, ((0, 0), round(me.z / 36)), me.z, None)], {}, {}
+        queue, came, floors = [(0.0, 0.0, ((0, 0), round(start_z / 36)), start_z, None)], {}, {}
         while queue and len(came) < limit:
             batch = []
             while queue and len(batch) < 24:

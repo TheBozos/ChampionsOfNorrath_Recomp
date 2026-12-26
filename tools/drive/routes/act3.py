@@ -123,6 +123,18 @@ def desert_grass(bot):
 
 
 def grass_des1(bot):
+    gate = bot.find(kind='JumpGate', tag=('destination', 'des1'))[0]
+    if gate.z - bot.me().z > 55:
+        ramp = bot.ramp_to(gate)
+        if ramp:
+            for point in ramp:
+                bot.goto(*point, limit=16000, exact=True)
+            bot.astray = True
+            bot.goto(gate.x, gate.y, gate.z, 30, limit=12000, exact=True)
+            if not bot.look().level().startswith('des1'):
+                bot.travel('des1')
+            bot.settle()
+            return
     jump(bot, 'des1', limit=30000)
 
 
