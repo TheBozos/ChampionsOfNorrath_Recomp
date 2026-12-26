@@ -46,6 +46,21 @@ set(BOZO_TMB_ELF "" CACHE FILEPATH "" FORCE)
 set(BOZO_APP ${CON_WINDOW} CACHE BOOL "" FORCE)
 add_subdirectory("${BOZO_ENGINE_DIR}" bozo)
 
+# BozoEngine 0.7.102 uses filesystem::relative for card entries. MinGW under Wine can fail to
+# canonicalize a mapped drive even when the directory iterator has already opened the file.
+if(MINGW)
+    set(mc_source "${BOZO_ENGINE_DIR}/runtime/libs/mc.cpp")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${mc_source}")
+    file(READ "${mc_source}" mc_original)
+    string(REPLACE "fs::relative(it->path(), host_, ec)" "it->path().lexically_relative(host_)"
+           mc_patched "${mc_original}")
+    if(NOT mc_patched STREQUAL mc_original)
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/con_mc.cpp" CONTENT "${mc_patched}" @ONLY)
+        set_source_files_properties("${mc_source}" TARGET_DIRECTORY bozo_libs PROPERTIES HEADER_FILE_ONLY TRUE)
+        target_sources(bozo_libs PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/con_mc.cpp")
+    endif()
+endif()
+
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 enable_testing()
 
