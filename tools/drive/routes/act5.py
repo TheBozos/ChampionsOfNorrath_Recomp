@@ -35,7 +35,12 @@ def hate1_minion(bot):
 
 
 def hate1_leave(bot):
-    leave_by(bot, 'newWorld8f15', 'hate4', limit=40000)
+    """Use the gate once so the game's checkpoint keeps it when every soul dies."""
+    if bot.snapshot.level().startswith('hate1'):
+        leave_by(bot, 'newWorld8f15', 'hate4', limit=40000)
+    if bot.snapshot.level().startswith('hate4'):
+        jump(bot, 'airhub', limit=20000)
+    airhub_portal(bot)
 
 
 def hate4_souls(bot):
