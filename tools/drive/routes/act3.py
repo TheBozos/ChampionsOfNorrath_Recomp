@@ -37,6 +37,11 @@ def kerriel_mermaid(bot):
 
 
 def kerriel_caves(bot):
+    if 'kerriel' not in bot.snapshot.unlocked_gates():
+        gate = bot.find(kind='JumpGate')[0]
+        bot.goto(gate.x, gate.y, gate.z, 36.0, until=lambda: 'kerriel' in bot.snapshot.unlocked_gates())
+        bot.settle()
+        assert 'kerriel' in bot.snapshot.unlocked_gates()
     leave_by(bot, 'newWorldea33', 'islcaves', limit=30000)
 
 

@@ -131,8 +131,9 @@ class Snapshot:
 
     def gate_destinations(self):
         """The levels the open jump gate menu lists; [] while it is closed."""
-        if self.u8(GATE_MENU) != 2:
-            return []
+        return self.unlocked_gates() if self.u8(GATE_MENU) == 2 else []
+
+    def unlocked_gates(self):
         return [self.text(GATE_NAMES + GATE_NAME_SIZE * i) for i in range(self.s8(GATE_COUNT))]
 
     def busy(self):
