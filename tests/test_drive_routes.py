@@ -7,9 +7,10 @@ from unittest.mock import Mock, call, patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'tools', 'drive'))
 import con_game as game
-from con_bot import Bot
+import con_route
+from con_bot import Bot, Stuck, ahead
 from con_drive import Game
-from routes import act1, coop, levels
+from routes import act1, act2, act3, act4, act5, campaign, coop, levels
 
 
 class ControllerTests(unittest.TestCase):
@@ -19,6 +20,22 @@ class ControllerTests(unittest.TestCase):
         client.run = Mock()
         client.press('CROSS', player=2, ly=255)
         self.assertEqual(client.command.call_args_list, [call('pad 2 4000 128 255 128 128'), call('pad 2 0 128 128 128 128')])
+
+    def test_calls_share_one_frame_and_keep_result_order(self):
+        client = Game.__new__(Game)
+        client.frame = 10
+        client.command = Mock(return_value='result 10 2.5 a -3')
+        self.assertEqual(client.calls([(0x1010, 0x22, b'abc'), (0x1234, 2.0)]), [(16, 2.5), (10, -3.0)])
+        client.command.assert_called_once_with('call 1010 22 @616263;1234 f2.0')
+        self.assertEqual(client.frame, 11)
+
+    def test_missing_call_does_not_shift_the_remaining_results(self):
+        client = Game.__new__(Game)
+        client.frame = 10
+        client.command = Mock(return_value='result none 0 a -3')
+        with self.assertRaises(RuntimeError):
+            client.calls([(0x1,), (0x1234,)])
+        self.assertEqual(client.frame, 11)
 
     def test_coop_detects_input_leaking_to_another_player(self):
         client = Mock()
@@ -85,6 +102,38 @@ class RouteTests(unittest.TestCase):
         self.assertTrue(any(200 < x < 300 and abs(y) > 100 for x, y in path))
         self.assertEqual(path[-1], (960, 0))
 
+    def test_ground_search_looks_closer_for_a_narrow_passage(self):
+        self.ground(lambda x, y: abs(x) < 700 and abs(y) < 200 and (not 200 < x < 300 or 60 < y < 84))
+        self.assertEqual(self.bot.ground_search(48.0, 600, 0), [])
+        path = self.bot.ground_path(600, 0)
+        self.assertTrue(any(200 < x < 300 and 60 < y < 84 for x, y in path))
+
+    def test_quick_failed_search_does_not_rule_out_a_thorough_one(self):
+        self.bot.dead_ends = {(600, 0): (0.0, 0.0, False)}
+        self.assertTrue(self.bot.dead_end(600, 0))
+        self.assertFalse(self.bot.dead_end(600, 0, thorough=True))
+        self.bot.dead_ends = {(600, 0): (900.0, 0.0, True)}
+        self.assertFalse(self.bot.dead_end(600, 0))
+
+    def test_poke_goes_down_to_an_object_below_the_route_lattice(self):
+        self.ground(lambda x, y: True)
+        self.bot.snapshot.s32.return_value, self.bot.snapshot.route_nodes.return_value = 0, {}
+        self.bot.floor_at, self.bot.stand_height = Mock(return_value=0.0), Mock(return_value=-114.0)
+        self.bot.release, self.bot.steer, self.bot.look = Mock(), Mock(), Mock(return_value=self.bot.snapshot)
+        self.bot.goto = Mock(return_value=False)
+        target = SimpleNamespace(x=100.0, y=0.0, z=-128.0, radius=24.0, flags=0, tags={'icon': 'ladddown'},
+                                 distance=lambda x, y: 100.0)
+        with self.assertRaises(Stuck):
+            self.bot.poke(target)
+        exact = [c.args[:3] for c in self.bot.goto.call_args_list if c.kwargs.get('exact')]
+        self.assertEqual(exact, [(100.0, 0.0, -114.0)])
+        self.bot.steer.assert_called_with(100.0, 0.0)
+
+    def test_new_route_does_not_turn_back_to_the_point_behind(self):
+        route = [(0, 0), (600, 0), (600, 400)]
+        self.assertEqual(ahead(250, 10, route), route[1:])
+        self.assertEqual(ahead(-50, 90, route), route)
+
     def test_large_gap_only_bridges_disconnected_parts(self):
         nodes = {0: (0, 0, 0, []), 1: (1600, 0, 0, [2]), 2: (1800, 0, 0, [1])}
         graph = self.bot.bridged(nodes)
@@ -108,6 +157,23 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(self.bot.steer.call_args_list, [call(100, 200, buttons=['CROSS'])] * 2)
         self.assertEqual(self.bot.game.method_calls, [call.run(9), call.pad(), call.run(9)] * 2)
 
+    def test_player_held_by_a_crowd_attacks_without_facing_its_target(self):
+        monster = SimpleNamespace(kind='Demon', monster=True, x=-40.0, y=0.0, radius=16.0, address=42,
+                                  distance=lambda x, y: 40.0)
+        self.bot.me = lambda: SimpleNamespace(x=0, y=0, z=0, yaw=0)
+        self.bot.snapshot.busy.return_value = ''
+        self.bot.look, self.bot.game, self.bot.log = Mock(return_value=self.bot.snapshot), Mock(), Mock()
+        self.bot.steer, self.bot.release = Mock(), Mock()
+        with patch.object(game, 'Object', return_value=monster):
+            self.bot.fight(monster, limit=60)
+        self.assertIn(call(-40.0, 0.0, 0.6, ['CROSS']), self.bot.steer.call_args_list)
+
+    def test_crate_is_smashed_once(self):
+        self.bot.game, self.bot.steer, self.bot.release, self.bot.smashed = Mock(), Mock(), Mock(), set()
+        self.assertEqual(self.bot.smash(SimpleNamespace(x=30.0, y=0.0, address=7)), 64)
+        self.assertEqual(self.bot.steer.call_args_list.count(call(30.0, 0.0, 0.6, ['CROSS'])), 8)
+        self.assertEqual(self.bot.smashed, {7})
+
     def test_hunt_retries_spared_enemy_after_others_are_gone(self):
         target = SimpleNamespace(address=42, distance=lambda x, y: 30, z=0)
         self.bot.spared.add(42)
@@ -118,6 +184,58 @@ class RouteTests(unittest.TestCase):
         self.bot.hunt(lambda: self.bot.fight.called)
         self.bot.fight.assert_called_once_with(target)
         self.assertNotIn(42, self.bot.spared)
+
+    def test_gate_that_ignores_input_times_out(self):
+        self.bot.snapshot.level.return_value = 'airhub'
+        self.bot.snapshot.gate_destinations.return_value = ['hate4']
+        self.bot.snapshot.s8.return_value = 0
+        self.bot.look, self.bot.tap = Mock(return_value=self.bot.snapshot), Mock()
+        with self.assertRaises(Stuck):
+            self.bot.choose_gate('hate4', limit=48)
+        self.assertEqual(self.bot.tap.call_count, 2)
+
+    def test_route_query_skips_a_missing_player(self):
+        self.bot.me = lambda: SimpleNamespace(object=0)
+        self.bot.game = Mock()
+        self.assertEqual(self.bot.route(10, 20), [])
+        self.bot.game.call.assert_not_called()
+
+    def test_campaign_joins_acts_and_individual_routes_load_previous_checkpoints(self):
+        acts = [act1, act2, act3, act4, act5]
+        self.assertEqual(campaign.STEPS, [step for act in acts for step in act.STEPS])
+        for number, (previous, current) in enumerate(zip(acts, acts[1:]), 1):
+            last = len(previous.STEPS) - 1
+            source = f'act{number}_{last:02d}_{previous.STEPS[last].__name__}.state'
+            with patch.object(con_route, 'main') as run:
+                current.main()
+                run.assert_called_once_with(f'act{number + 1}', current.STEPS, source)
+
+    def test_route_rejects_a_missing_checkpoint_before_launch(self):
+        with patch.object(sys, 'argv', ['act3', 'states']), patch('os.path.isfile', return_value=False), \
+                patch('sys.stderr'), patch.object(con_route, 'Game') as launch, self.assertRaises(SystemExit) as error:
+            act3.main()
+        self.assertEqual(error.exception.code, 2)
+        launch.assert_not_called()
+
+    def test_davel_already_spoke_on_arrival(self):
+        bot = Mock()
+        bot.flag.return_value = 1
+        bot.me.return_value.quests.return_value = ['obtaint78ae']
+        act3.beachhub_davel(bot)
+        bot.talk.assert_not_called()
+        bot.me.return_value.quests.return_value = []
+        with self.assertRaises(AssertionError):
+            act3.beachhub_davel(bot)
+
+    def test_leaving_hate_is_only_a_win_after_the_ending(self):
+        bot = Mock()
+        bot.snapshot.level.return_value = 'actintro'
+        flags = {'whichAct': -2, 'sawFinal2': 0}
+        bot.flag.side_effect = flags.get
+        with self.assertRaises(AssertionError):
+            act5.hate3_innoruuk(bot)
+        flags['sawFinal2'] = 1
+        act5.hate3_innoruuk(bot)
 
     def test_act_one_rejects_empty_or_out_of_range_runs(self):
         for start, stop in [(-1, 0), (3, 2), (0, len(act1.STEPS))]:
