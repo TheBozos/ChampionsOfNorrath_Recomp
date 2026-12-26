@@ -65,6 +65,22 @@ class RouteTests(unittest.TestCase):
         nodes = game.Snapshot(data, {}).route_nodes()
         self.assertEqual({i: node[3] for i, node in nodes.items()}, {0: [1], 1: [0]})
 
+    def test_walk_keeps_clear_of_portals_that_pull_the_player_in(self):
+        portal = SimpleNamespace(kind='JumpGate', x=4300, y=-4660, radius=24, tags={'hurt': '1'})
+        self.bot.snapshot.objects.return_value = [portal]
+        self.bot.blockers = None
+        self.assertTrue(self.bot.blocked(4200, -4500, 4200, -4800))
+        self.assertFalse(self.bot.blocked(4100, -4500, 4100, -4800))
+        self.assertFalse(self.bot.blocked(4100, -4660, 4300, -4660, short=60))
+
+    def test_wrong_automatic_exit_fails_at_the_crossing(self):
+        bot = Mock()
+        bot.snapshot.level.side_effect = ['desert', 'grass', 'grass']
+        bot.look.return_value.level.return_value = 'grass'
+        with self.assertRaisesRegex(RuntimeError, 'des2.*grass'):
+            con_route.leave(bot, Mock(), 'des2', 12000)
+        bot.travel.assert_not_called()
+
     def test_long_route_follows_bend_instead_of_crossing_wall(self):
         self.bot.snapshot.route_nodes.return_value = {
             0: (0, 0, 0, [1]), 1: (0, 180, 0, [0, 2]), 2: (180, 180, 0, [1, 3]),
