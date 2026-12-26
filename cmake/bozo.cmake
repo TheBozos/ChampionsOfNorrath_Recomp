@@ -63,6 +63,9 @@ endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 enable_testing()
+add_executable(con-card-tests tests/con_card_tests.cpp)
+target_link_libraries(con-card-tests PRIVATE bozo_libs)
+add_test(NAME con-card-tests COMMAND con-card-tests)
 
 add_library(con_textures OBJECT runtime/con_textures.cpp)
 target_include_directories(con_textures PUBLIC "${CMAKE_SOURCE_DIR}/runtime")
