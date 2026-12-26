@@ -62,11 +62,15 @@ def farewell(bot):
 
 def airhub_souls(bot):
     """Leads more souls out, until there are enough of them to break the barrier."""
-    farewell(bot)
-    while not bot.flag('ap_freedAllSouls'):
-        for step in airhub_portal, hate4_souls, hate2_souls:
-            con_route.play(bot, step)
-        farewell(bot)
+    while True:
+        if bot.snapshot.level().startswith('airhub'):
+            farewell(bot)
+            if bot.flag('ap_freedAllSouls'):
+                return
+            con_route.play(bot, airhub_portal)
+        if bot.snapshot.level().startswith('hate4'):
+            con_route.play(bot, hate4_souls)
+        con_route.play(bot, hate2_souls)
 
 
 def hate4_barrier(bot):
