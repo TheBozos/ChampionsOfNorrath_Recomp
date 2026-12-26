@@ -39,7 +39,8 @@ Nothing is released yet. What the port does so far, from your own USA disc (SLUS
 
 ### Fixed
 - Memory card saves could leave an empty slot and icon files. Saving, overwriting and loading a character now
-  work across restarts.
+  work across restarts. Windows builds also preserve slot names when reopening a folder card on a mapped
+  drive under Wine.
 - Windows disc builds now keep the drive letter in audio module paths and use `norrath` for the CMake target,
   avoiding a reserved device name in the build directory.
 - The launcher's self-test asks the game to close once. Repeated close requests could interrupt a clean
