@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <sstream>
 
@@ -29,6 +30,33 @@ namespace con::drive
             if (c >= 'A' && c <= 'F')
                 return c - 'A' + 10;
             return -1;
+        }
+
+        bool parseCall(const std::string &text, con::guestcall::Request &request)
+        {
+            std::istringstream in(text);
+            if (!(in >> std::hex >> request.address) || !request.address)
+                return false;
+            std::string word;
+            size_t integers = 0, floats = 0;
+            while (in >> word)
+            {
+                if (word[0] == 'f' && floats < request.floats.size())
+                    request.floats[floats++] = std::strtof(word.c_str() + 1, nullptr);
+                else if (word[0] == '@' && integers < request.integers.size() && word.size() % 2 == 1 &&
+                         std::all_of(word.begin() + 1, word.end(), [](char c) { return nibble(c) >= 0; }))
+                {
+                    for (size_t i = 1; i < word.size(); i += 2)
+                        request.blobs[integers].push_back(static_cast<uint8_t>(nibble(word[i]) << 4 | nibble(word[i + 1])));
+                    ++integers;
+                }
+                else if (word[0] != 'f' && word[0] != '@' && integers < request.integers.size() &&
+                         std::all_of(word.begin(), word.end(), [](char c) { return nibble(c) >= 0; }))
+                    request.integers[integers++] = static_cast<uint32_t>(std::stoul(word, nullptr, 16));
+                else
+                    return false;
+            }
+            return true;
         }
     }
 
@@ -72,18 +100,15 @@ namespace con::drive
         }
         else if (awaitingCall_)
         {
-            con::guestcall::Result result;
             awaitingCall_ = false;
-            if (!con::guestcall::take(result))
-                reply("error the call did not run");
-            else if (!result.found)
-                reply("error no function at that address");
-            else
+            std::string text = "result";
+            for (const con::guestcall::Result &result : con::guestcall::take())
             {
-                char text[64];
-                std::snprintf(text, sizeof text, "result %x %.9g", result.value, static_cast<double>(result.real));
-                reply(text);
+                char words[48];
+                std::snprintf(words, sizeof words, " %x %.9g", result.value, static_cast<double>(result.real));
+                text += result.found ? words : " none 0";
             }
+            reply(text);
         }
         else if (remaining_)
         {
@@ -191,7 +216,11 @@ namespace con::drive
         {
             std::string path;
             std::getline(in >> std::ws, path);
-            std::FILE *file = path.empty() ? nullptr : std::fopen(path.c_str(), "wb");
+            std::error_code error;
+            const bool reuse = std::filesystem::file_size(path, error) == kRamSize;
+            std::FILE *file = path.empty() ? nullptr : std::fopen(path.c_str(), reuse ? "r+b" : "wb");
+            if (!file && reuse)
+                file = std::fopen(path.c_str(), "wb");
             if (!file)
             {
                 reply("error dump PATH");
@@ -204,34 +233,18 @@ namespace con::drive
         }
         if (name == "call")
         {
-            con::guestcall::Request request;
-            in >> std::hex >> request.address >> std::dec;
-            std::string word;
-            size_t integers = 0, floats = 0;
-            bool valid = request.address != 0;
-            while (valid && in >> word)
+            std::vector<con::guestcall::Request> requests;
+            std::string group;
+            do
             {
-                if (word[0] == 'f' && floats < request.floats.size())
-                    request.floats[floats++] = std::strtof(word.c_str() + 1, nullptr);
-                else if (word[0] == '@' && integers < request.integers.size() && word.size() % 2 == 1 &&
-                         std::all_of(word.begin() + 1, word.end(), [](char c) { return nibble(c) >= 0; }))
+                requests.emplace_back();
+                if (!std::getline(in, group, ';') || !parseCall(group, requests.back()))
                 {
-                    for (size_t i = 1; i < word.size(); i += 2)
-                        request.blobs[integers].push_back(static_cast<uint8_t>(nibble(word[i]) << 4 | nibble(word[i + 1])));
-                    ++integers;
+                    reply("error call ADDRESS [HEX | @HEXBYTES | fFLOAT]... [; ADDRESS ...]");
+                    return true;
                 }
-                else if (word[0] != 'f' && word[0] != '@' && integers < request.integers.size() &&
-                         std::all_of(word.begin(), word.end(), [](char c) { return nibble(c) >= 0; }))
-                    request.integers[integers++] = static_cast<uint32_t>(std::stoul(word, nullptr, 16));
-                else
-                    valid = false;
-            }
-            if (!valid)
-            {
-                reply("error call ADDRESS [HEX | @HEXBYTES | fFLOAT]...");
-                return true;
-            }
-            con::guestcall::request(std::move(request));
+            } while (!in.eof());
+            con::guestcall::request(std::move(requests));
             awaitingCall_ = true;
             return false;
         }

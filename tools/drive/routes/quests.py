@@ -4,6 +4,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+from routes import act5
 from con_bot import Bot
 from con_drive import Game
 
@@ -27,24 +28,8 @@ def elfhub(bot):
 
 
 def hate3(bot):
-    seen = set()
-    for count in range(1, 6):
-        seal = next(o for o in bot.find(placed='hateicon') if o.address not in seen)
-        seen.add(seal.address)
-        bot.goto(seal.x, seal.y, seal.z, 90, limit=1500, fight=False)
-        bot.release(8)
-        for _ in range(45):
-            bot.steer(seal.x, seal.y, 0.65, ['CROSS'])
-            bot.wait(5)
-            bot.release(5)
-            bot.look()
-            if bot.flag('hp_sealCounter') >= count:
-                break
-        bot.await_flag('hp_sealCounter', count, limit=600)
-    bot.await_flag('hp_sealBroken')
-    portal = bot.find(name='tele')[0]
-    bot.goto(portal.x, portal.y, portal.z, 35, fight=False, until=lambda: bot.flag('hp_savedfir'))
-    bot.travel('airhub')
+    act5.hate3_seals(bot)
+    act5.hate3_firiona(bot)
     bot.await_flag('ap_talkedToFiriona')
 
 

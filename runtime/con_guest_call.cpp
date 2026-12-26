@@ -4,7 +4,7 @@
 
 #include <algorithm>
 #include <cstring>
-#include <optional>
+#include <utility>
 
 namespace con::guestcall
 {
@@ -12,39 +12,19 @@ namespace con::guestcall
     {
         constexpr uint32_t kFrame = 0x800u, kBlobs = 0x200u, kRamMask = 0x1ffffffu;
 
-        std::optional<Request> g_request;
-        std::optional<Result> g_result;
-    }
+        std::vector<Request> g_requests;
+        std::vector<Result> g_results;
 
-    void request(Request request)
-    {
-        g_request = std::move(request);
-        g_result.reset();
-    }
-
-    bool take(Result &result)
-    {
-        if (!g_result)
-            return false;
-        result = *g_result;
-        g_result.reset();
-        return true;
-    }
-
-    void frame(uint8_t *rdram, R5900Context *ctx, Runtime *rt)
-    {
-        if (!g_request)
-            return;
-        const Request call = std::move(*g_request);
-        g_request.reset();
-        Result result;
-        const BozoFunctionEntry *end = con_function_table + con_function_count;
-        const BozoFunctionEntry *entry = std::lower_bound(
-            con_function_table, end, call.address, [](const BozoFunctionEntry &e, uint32_t a) { return e.address < a; });
-        if (entry != end && entry->address == call.address)
+        Result run(const Request &call, uint8_t *rdram, const R5900Context *ctx, Runtime *rt)
         {
-            const R5900Context saved = *ctx;
-            const uint32_t stack = (getRegU32(ctx, 29) - kFrame) & ~0xfu;
+            Result result;
+            const BozoFunctionEntry *end = con_function_table + con_function_count;
+            const BozoFunctionEntry *entry = std::lower_bound(
+                con_function_table, end, call.address, [](const BozoFunctionEntry &e, uint32_t a) { return e.address < a; });
+            if (entry == end || entry->address != call.address)
+                return result;
+            R5900Context own = *ctx; // guest code on the thread's context would stop at the next event due
+            const uint32_t stack = (getRegU32(&own, 29) - kFrame) & ~0xfu;
             uint32_t at = stack + kBlobs;
             for (size_t i = 0; i < call.integers.size(); ++i)
             {
@@ -55,17 +35,33 @@ namespace con::guestcall
                     value = at;
                     at = (at + static_cast<uint32_t>(call.blobs[i].size()) + 0xfu) & ~0xfu;
                 }
-                setRegU64(ctx, 4 + static_cast<int>(i), static_cast<uint64_t>(static_cast<int64_t>(static_cast<int32_t>(value))));
+                setRegU64(&own, 4 + static_cast<int>(i), static_cast<uint64_t>(static_cast<int64_t>(static_cast<int32_t>(value))));
             }
             for (size_t i = 0; i < call.floats.size(); ++i)
-                ctx->f[12 + i] = call.floats[i];
-            setRegU32(ctx, 29, stack);
-            entry->function(rdram, ctx, rt);
+                own.f[12 + i] = call.floats[i];
+            setRegU32(&own, 29, stack);
+            entry->function(rdram, &own, rt);
             result.found = true;
-            result.value = getRegU32(ctx, 2);
-            result.real = ctx->f[0];
-            *ctx = saved;
+            result.value = getRegU32(&own, 2);
+            result.real = own.f[0];
+            return result;
         }
-        g_result = result;
+    }
+
+    void request(std::vector<Request> requests)
+    {
+        g_requests = std::move(requests);
+        g_results.clear();
+    }
+
+    std::vector<Result> take()
+    {
+        return std::exchange(g_results, {});
+    }
+
+    void frame(uint8_t *rdram, R5900Context *ctx, Runtime *rt)
+    {
+        for (const Request &call : std::exchange(g_requests, {}))
+            g_results.push_back(run(call, rdram, ctx, rt));
     }
 }

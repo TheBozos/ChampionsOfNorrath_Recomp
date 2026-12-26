@@ -32,12 +32,14 @@ Nothing is released yet. What the port does so far, from your own USA disc (SLUS
   yet for a release.
 - `con-headless --drive`: a run stepped from a script (pad states, frames, memory, save states, calls of the game's
   own functions), its Python client and a reader of the game's state (objects, players, story flags, dialogs).
-- Scripted gameplay checks for the Act I route to Gnomehub, two to four local players, all 63 warp destinations
-  and selected quests in Acts II to V.
+- Scripted gameplay checks for the story from a new game to the ending (Acts I to V, in one run or act by act), two
+  to four local players, all 63 warp destinations and selected quests in Acts II to V.
 - CI: CoN's tests, the launcher and the release tools' tests on Linux and Windows, and every source of the game
   itself compiled on both (`con_compile_check`, against a stand-in for the code generated from the disc).
 
 ### Fixed
+- Timer events could interrupt game functions called by the automap, cheats and widescreen view and crash the game.
+  These calls now use a copy of the processor context.
 - Fire glows draw behind the flames so the translucent glow no longer dims the bright centre.
 - Timed controller presses release the same pad that received the input.
 - Water levels no longer abort (the water simulation is stepped natively).

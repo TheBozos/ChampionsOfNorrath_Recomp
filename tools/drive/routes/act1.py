@@ -2,13 +2,11 @@
 
 Needs CON_DRIVE_EXE, CON_DRIVE_ELF and CON_DRIVE_ISO. Step 0 creates a character.
 A run starting at a later step loads the previous checkpoint from STATES_DIR."""
-import argparse
 import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-from con_bot import Bot  # noqa: E402
-from con_drive import Game  # noqa: E402
+import con_route  # noqa: E402
 
 
 NEW_GAME = ([(300 + 120 * n, 'CROSS' if n % 2 else 'START', 8) for n in range(20)] + [(2700, 'CROSS', 8)]
@@ -283,43 +281,7 @@ STEPS = [new_game, kelethin_guard, kelethin_goblins, kelethin_exit, faydark1_sce
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument('states')
-    parser.add_argument('--from', dest='first', type=int, default=0)
-    parser.add_argument('--to', dest='last', type=int, default=len(STEPS) - 1)
-    parser.add_argument('--survey', action='store_true', help='describe the level the last step ends in')
-    arguments = parser.parse_args()
-    if not 0 <= arguments.first <= arguments.last < len(STEPS):
-        parser.error(f'choose an ordered range of steps from 0 to {len(STEPS) - 1}')
-    state = lambda n: os.path.join(arguments.states, f'act1_{n:02d}_{STEPS[n].__name__}.state') if n >= 0 else None
-    run_dir = os.path.join(arguments.states, 'run')
-    os.makedirs(run_dir, exist_ok=True)
-    cheats = {'CON_INVULNERABLE': '1', 'CON_ONE_HIT_KILL': '1'}
-    with Game(os.environ['CON_DRIVE_EXE'], os.environ['CON_DRIVE_ELF'], os.environ['CON_DRIVE_ISO'], run_dir,
-              load_state=state(arguments.first - 1), environment=cheats) as game:
-        bot = Bot(game, os.environ['CON_DRIVE_ELF'], run_dir)
-        for n in range(arguments.first, arguments.last + 1):
-            start = game.frame
-            print(f'step {n} {STEPS[n].__name__}: from frame {start} in {bot.snapshot.level()}', flush=True)
-            try:
-                if n:
-                    bot.settle()
-                STEPS[n](bot)
-            except Exception:
-                game.pad()
-                game.run(2)
-                game.save(os.path.join(arguments.states, 'failed.state'))
-                me = bot.look().players()[0]
-                print(f'step {n} failed at frame {game.frame} in {bot.snapshot.level()} at ({me.x:.0f}, {me.y:.0f}, {me.z:.0f})',
-                      flush=True)
-                raise
-            bot.release(2)
-            game.save(state(n))
-            me = bot.look().players()[0]
-            print(f'step {n} passed: {game.frame - start} frames, level {me.level}, {me.experience} xp, {me.gold} gold',
-                  flush=True)
-        if arguments.survey:
-            print('\n'.join(bot.survey()), flush=True)
+    con_route.main('act1', STEPS)
 
 
 if __name__ == '__main__':

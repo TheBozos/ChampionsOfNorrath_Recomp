@@ -24,11 +24,13 @@ Not an emulator: the game's own MIPS R5900 code, rebuilt as a native program, dr
 
 ## Status
 
-**Bring-up. It draws the game natively, headless and in a window.** With scripted controller input, cheats and
-checkpoint resumes, the [Act I route](#gameplay-checks) reached Gnomehub in Act II. Separate tests loaded all 63
-warp destinations with a live player and 3D draws, exercised one quest sequence in each later act and checked
-independent movement with two to four virtual controllers in Kelethin. A full campaign run, play by hand and
-listening checks remain open.
+**Bring-up. It draws the game natively, headless and in a window.** The [scripted gameplay checks](#gameplay-checks)
+took one character from a new game through all five acts to the ending in one headless run. The bot completed
+all 146 steps with Invulnerable and One-hit kill enabled. It retried five steps in place and never loaded a
+checkpoint. Play by hand, a run without cheats and listening checks remain open.
+
+Separate tests loaded all 63 warp destinations with a live player and 3D draws, exercised one quest sequence in each
+later act and checked independent movement with two to four virtual controllers in Kelethin.
 
 Everything runs native, with no emulated GS, VU or IOP hardware and nothing read from GS, GIF or VIF packets.
 
@@ -47,7 +49,7 @@ Everything runs native, with no emulated GS, VU or IOP hardware and nothing read
 | Movies | ✅ none needed: the game's cutscenes run in its engine, and its only movie is an online-mode promo |
 | Window | 🔧 runs on a desktop GPU (OpenGL) at 60 game frames a second through character creation, cutscenes and Kelethin; not played by hand yet |
 | Widescreen | 🔧 The Video tab's Widescreen option shows more of the world at 16:9 and keeps the HUD centred at 4:3 (`CON_WIDESCREEN=1` headless). Verified in Kelethin in an OpenGL window and across save-state loads. |
-| Windows build | 🔧 CI compiles the engine, CoN's tests and every source of the game itself on Windows (MSYS2 UCRT64), the game's against a stand-in for the code generated from the disc. A game cross-built from Linux (llvm-mingw) runs under Wine: `con-headless.exe` reaches Kelethin with the same memory image as the Linux build, and `norrath.exe` plays from start-up through a new game into Kelethin at 60 game frames a second (with BozoEngine changes not yet in a release). Not run on Windows itself yet |
+| Windows build | 🔧 CI compiles the engine, CoN's tests and every source of the game itself on Windows (MSYS2 UCRT64), the game's against a stand-in for the code generated from the disc. A game cross-built from Linux (llvm-mingw) runs under Wine: `con-headless.exe` reaches Kelethin with the same memory image as the Linux build, and `norrath.exe` plays from start-up through a new game into Kelethin at 60 game frames a second. Not run on Windows itself yet |
 
 ✅ works · 🔧 in progress · ⏳ not reached yet
 
@@ -159,7 +161,9 @@ line starting with `@ ` on its standard output. It is how the test routes play t
 | `call ADDRESS [ARGUMENT]...` | `result V0 F0` | Calls one of the game's functions at the next frame end: hexadecimal integers, `fNUMBER` floats, `@BYTES` structures passed by address |
 | `quit` | `bye` | Ends the run |
 
-`tools/drive/con_drive.py` is a Python client for it (`Game.run`, `pad`, `press`, `read`, `u32`, `f32`, `save`, `load`).
+Separate function addresses and their arguments with `;` to run multiple calls at the same frame end.
+The reply contains one pair of results per call in order, with `none 0` for an unknown address. The Python client
+in `tools/drive/con_drive.py` provides `Game.calls` for a batch and `Game.call` for one function.
 
 ### Gameplay checks
 
@@ -179,6 +183,19 @@ loads the checkpoint for step N-1. Generated layouts and nearby loot can change 
 saves `failed.state` and reports the frame and position. Use `--survey` to print the quests, exits, triggers and
 characters at the end of a successful run.
 
+`act2.py` to `act5.py` take the same options. Step 0 of each loads the last checkpoint of the act before it, which has
+to be in the same directory. `campaign.py` runs all 146 steps in one process with the same cheats. It numbers
+steps from 0 to 145 across the five acts and uses its own `campaign_` checkpoints. Allow about 5.2 GiB for these
+files. The bot retries a stalled step up to twice from its current position. Only an explicit restart with
+`--from` loads a campaign checkpoint. The final step checks both the ending flag (`sawFinal2`) and the end
+of the campaign (`whichAct == -2`) after leaving the last battle.
+
+```sh
+python3 tools/drive/routes/campaign.py build/campaign
+```
+
+Run the multiplayer, warp and quest checks separately.
+
 ```sh
 python3 tools/drive/routes/coop.py build/coop --players 4
 python3 tools/drive/routes/levels.py build/act1/act1_00_new_game.state build/levels --save
@@ -191,7 +208,7 @@ python3 tools/drive/routes/quests.py build/levels
   live player and 3D draw count after loading. `--save` keeps an arrival checkpoint for each level.
 - `quests.py` uses four of those checkpoints for separate checks in Acts II to V. It accepts a quest in Gnomehub,
   leaves the island caves for the beach, takes Gol's quest, then breaks the five seals and returns to the Plane of Air.
-  These checks use the same cheats as Act I. They do not establish continuous progression through Acts II to V.
+  These checks use the same cheats as Act I and take a few minutes. `campaign.py` is the check of continuous progress.
 
 For a shorter run, pass `--levels gnomehub islcaves_rondo elfhub hate3` to `levels.py` or select a subset with
 `--levels` on both commands.
