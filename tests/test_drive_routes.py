@@ -281,7 +281,8 @@ class RouteTests(unittest.TestCase):
         bot = Mock()
         bot.snapshot.unlocked_gates.side_effect = [['beachhub'], ['beachhub', 'kerriel']]
         bot.find.return_value = [SimpleNamespace(x=4215, y=-720, z=0)]
-        with patch.object(act3, 'leave_by') as leave:
+        bot.floor_at.return_value = 0
+        with patch.object(con_route, 'leave') as leave:
             act3.kerriel_caves(bot)
         bot.goto.assert_called_once()
         leave.assert_called_once()

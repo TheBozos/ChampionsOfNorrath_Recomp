@@ -42,7 +42,9 @@ def kerriel_caves(bot):
         bot.goto(gate.x, gate.y, gate.z, 36.0, until=lambda: 'kerriel' in bot.snapshot.unlocked_gates())
         bot.settle()
         assert 'kerriel' in bot.snapshot.unlocked_gates()
-    leave_by(bot, 'newWorldea33', 'islcaves', limit=30000)
+    entrances = bot.find(kind='PushTrigger', tag=('action', 'newWorldea33'))
+    cave = min(entrances, key=lambda o: abs(o.z - bot.floor_at(o.x, o.y, o.z)))
+    con_route.leave(bot, cave, 'islcaves', limit=30000)
 
 
 def caves_island2(bot):
