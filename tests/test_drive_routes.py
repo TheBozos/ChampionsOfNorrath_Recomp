@@ -102,6 +102,23 @@ class RouteTests(unittest.TestCase):
         self.assertTrue(any(200 < x < 300 and abs(y) > 100 for x, y in path))
         self.assertEqual(path[-1], (960, 0))
 
+    def test_search_can_start_at_the_top_of_a_ramp(self):
+        self.ground(lambda x, y: 450 <= x <= 1000 and abs(y) < 70)
+        self.assertEqual(self.bot.ground_search(48, 960, 0), [])
+        path = self.bot.ground_search(48, 960, 0, origin=(480, 0, 0))
+        self.assertEqual(path[-1], (960, 0))
+        self.assertTrue(all(x >= 480 for x, _ in path))
+
+    def test_ramp_must_connect_to_the_raised_portal(self):
+        self.bot.snapshot.route_nodes.return_value = {
+            0: (100, 0, 72, [1]), 1: (50, 0, 0, [0]),
+            2: (800, 0, 72, [3, 4]), 3: (700, 0, 0, [2]), 4: (900, 0, 0, [2]),
+        }
+        self.bot.ground_search = Mock(side_effect=[[], [(150, 0)]])
+        self.assertEqual(self.bot.ramp_to(SimpleNamespace(x=150, y=0, z=73)), ((700, 0, 0), (800, 0, 72)))
+        self.assertEqual([c.kwargs['origin'] for c in self.bot.ground_search.call_args_list],
+                         [(100, 0, 72), (800, 0, 72)])
+
     def test_ground_search_looks_closer_for_a_narrow_passage(self):
         self.ground(lambda x, y: abs(x) < 700 and abs(y) < 200 and (not 200 < x < 300 or 60 < y < 84))
         self.assertEqual(self.bot.ground_search(48.0, 600, 0), [])
