@@ -198,6 +198,11 @@ of the campaign (`whichAct == -2`) after leaving the last battle.
 python3 tools/drive/routes/campaign.py build/campaign
 ```
 
+Pass `--no-cheats` to an act or campaign run to disable all seven cheat settings, including those inherited from
+the environment. This mode keeps its checkpoints and logs under `normal/` in the chosen directory. Use the same
+flag when resuming. Normal combat can kill the character and roll back quest progress. The bot does not guarantee
+a complete playthrough in this mode.
+
 For normal combat, card saves and local co-op, give each run a new directory. The script disables the cheat
 switches, starts at the title screen and refuses an existing output directory.
 
