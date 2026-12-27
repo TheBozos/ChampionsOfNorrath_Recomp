@@ -254,6 +254,24 @@ namespace con::overlay
 
     namespace
     {
+        bozo::render::Material materialFor(const Pending &pending)
+        {
+            bozo::render::Material material;
+            material.blend = bozo::render::Material::Blend::Alpha;
+            if (pending.texture) {
+                material.tex0 = pending.texture->key;
+                material.alphaTest = true;
+                material.alphaRef = 1;
+            } else {
+                material.textured = false;
+                material.directColour = true;
+            }
+            material.depthTest = false;
+            material.depthWrite = false;
+            material.clampU = material.clampV = true;
+            return material;
+        }
+
         // The present pass multiplies the frame by the screen colour (0x80 is unchanged): fades to black and flashes.
         void fade(const uint8_t *rdram, const R5900Context *ctx)
         {
@@ -296,20 +314,7 @@ namespace con::overlay
             std::reverse(g_pending.begin(), g_pending.end());
             std::stable_sort(g_pending.begin(), g_pending.end(), [](const Pending &a, const Pending &b) { return a.layer < b.layer; });
             for (const Pending &pending : g_pending) {
-                bozo::render::Material material;
-                material.blend = bozo::render::Material::Blend::Alpha;
-                if (pending.texture) {
-                    material.tex0 = pending.texture->key;
-                    material.alphaTest = true;
-                    material.alphaRef = 1;
-                } else {
-                    material.textured = false;
-                    material.directColour = true;
-                }
-                material.depthTest = false;
-                material.depthWrite = false;
-                material.clampU = material.clampV = true;
-                renderer.drawOverlay(material, pending.vertices.data(), uint32_t(pending.vertices.size()), pending.texture);
+                renderer.drawOverlay(materialFor(pending), pending.vertices.data(), uint32_t(pending.vertices.size()), pending.texture);
             }
         }
         g_pending.clear();
