@@ -275,6 +275,35 @@ namespace
         con::textures::Cell cut(truncated);
         check(!cut.decode(0, out), "a cell cut short is refused");
     }
+    void meshTextures()
+    {
+        con::textures::MeshTextures cache;
+        bozo::render::Texture image;
+        image.width = 2;
+        image.height = 1;
+        image.key = 17;
+        image.rgba = {0x80112233u, 0x40334455u};
+        const auto share = [&] { return cache.share(std::make_shared<bozo::render::Texture>(image)); };
+        auto first = share();
+        ++image.version;
+        check(share() == first, "repeated placements share one upload");
+        ++image.key;
+        check(share() != first, "different assets keep their own keys");
+        --image.key;
+        image.rgba[0] ^= 0x80000000u;
+        auto changed = share();
+        check(changed != first && changed->rgba == image.rgba, "a different blend keeps its texels");
+        std::swap(image.width, image.height);
+        auto resized = share();
+        check(resized != changed, "a reshaped image replaces the previous one");
+        cache.clear();
+        auto next = share();
+        check(next != resized, "a new level gets fresh textures");
+        std::weak_ptr<const bozo::render::Texture> released = next;
+        next.reset();
+        check(released.expired(), "the cache does not pin unused textures");
+    }
+
     void modelBlends()
     {
         using Blend = bozo::render::Material::Blend;
@@ -302,6 +331,7 @@ int main()
     tileTexture();
     lumpFourBit();
     modelBlends();
+    meshTextures();
     std::printf(failures ? "%d failed\n" : "ok\n", failures);
     return failures ? 1 : 0;
 }
