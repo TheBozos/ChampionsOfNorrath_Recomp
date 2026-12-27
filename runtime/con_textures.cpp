@@ -631,6 +631,17 @@ namespace con::textures
         return &cells_.try_emplace(id, std::move(bytes)).first->second;
     }
 
+    std::shared_ptr<const bozo::render::Texture> MeshTextures::share(std::shared_ptr<const bozo::render::Texture> texture)
+    {
+        auto &slot = textures_[texture->key];
+        auto previous = slot.lock();
+        if (previous && previous->width == texture->width && previous->height == texture->height &&
+            previous->rgba == texture->rgba && previous->levels == texture->levels && previous->asset == texture->asset)
+            return previous;
+        slot = texture;
+        return texture;
+    }
+
     std::shared_ptr<const bozo::render::Texture> Level::texture(int32_t cellId, uint32_t index)
     {
         static std::atomic<uint64_t> version{0};

@@ -273,6 +273,7 @@ namespace con::world
         std::unique_ptr<con::textures::Level> g_level;
         bool g_published = false;
         std::unordered_map<uint32_t, std::unique_ptr<Mesh>> g_meshes;
+        con::textures::MeshTextures g_meshTextures;
         std::vector<Queued> g_queue;
 
         void followLevel(const uint8_t *rdram)
@@ -282,6 +283,7 @@ namespace con::world
                 return;
             g_levelName = name;
             g_meshes.clear();
+            g_meshTextures.clear();
             g_queue.clear();
             g_level.reset();
             if (g_discImage.empty() || g_levelName.empty())
@@ -324,7 +326,7 @@ namespace con::world
             if (!source || !source->width || !source->height)
                 return nullptr;
             auto mesh = std::make_unique<Mesh>();
-            mesh->texture = forBlend(*source, chunk.flags);
+            mesh->texture = g_meshTextures.share(forBlend(*source, chunk.flags));
             mesh->translation = {chunk.tx, chunk.ty, chunk.tz};
             mesh->late = chunk.flags & kLateLayer;
             auto &material = mesh->material;
@@ -586,7 +588,7 @@ namespace con::world
             con::textures::modelBlend(guest<uint64_t>(rdram, vif + 0x18), *texture, mesh->material);
             texture->key = 0x4d4f444500000000ull | vif;
             texture->version = 1;
-            mesh->texture = texture;
+            mesh->texture = g_meshTextures.share(texture);
             mesh->translation = translation;
             mesh->late = guest<uint16_t>(rdram, vif + 0x10) & 0x08;
             mesh->material.tex0 = texture->key;
@@ -731,6 +733,7 @@ namespace con::world
         g_levelName.clear();
         g_level.reset();
         g_meshes.clear();
+        g_meshTextures.clear();
         g_queue.clear();
         g_water.clear();
         g_waterTextures.clear();

@@ -46,6 +46,16 @@ namespace con::textures
     // way that blend reads it.
     void modelBlend(uint64_t alpha, bozo::render::Texture &texture, bozo::render::Material &material);
 
+    class MeshTextures
+    {
+    public:
+        std::shared_ptr<const bozo::render::Texture> share(std::shared_ptr<const bozo::render::Texture> texture);
+        void clear() { textures_.clear(); }
+
+    private:
+        std::map<uint64_t, std::weak_ptr<const bozo::render::Texture>> textures_;
+    };
+
     class Level
     {
     public:
