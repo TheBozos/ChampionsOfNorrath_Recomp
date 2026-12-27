@@ -215,6 +215,41 @@ namespace
         check(!con::textures::decodeLump(ram.data(), address, out), "a format with no decoder is refused");
     }
 
+    void chainedPicture()
+    {
+        constexpr uint32_t header = 0x1000, first = 0x4000, last = 0x2000, split = 7 * 16;
+        std::vector<uint8_t> packet, pixels(8 * 8 * 4);
+        put<uint32_t>(pixels, 0, 0x80654321u);
+        put<uint32_t>(pixels, pixels.size() - 4, 0x80123456u);
+        upload(packet, 0, 0, 0, 8, 8, pixels);
+        std::vector<uint8_t> ram(0x2000000);
+        put<uint16_t>(ram, header, 8);
+        put<uint16_t>(ram, header + 2, 8);
+        put<uint16_t>(ram, header + 6, uint16_t(packet.size() / 16));
+        put<uint16_t>(ram, header + 0xa, 0xa7fb);
+        put<uint32_t>(ram, header + 0x14, first);
+        put<uint32_t>(ram, first, 0x20000000u | (split / 16));
+        put<uint32_t>(ram, first + 4, last);
+        put<uint32_t>(ram, last, 0x60000000u | uint32_t((packet.size() - split) / 16));
+        std::memcpy(ram.data() + first + 16, packet.data(), split);
+        std::memcpy(ram.data() + last + 16, packet.data() + split, packet.size() - split);
+
+        bozo::render::Texture out;
+        check(con::textures::decodeLump(ram.data(), header, out) && out.rgba.size() == 64 &&
+                  out.rgba.front() == 0x80654321u && out.rgba.back() == 0x80123456u,
+              "an image upload spans noncontiguous NEXT and RET blocks");
+        const auto key = con::textures::lumpKey(ram.data(), header);
+        ram[last + 16] ^= 1;
+        check(con::textures::lumpKey(ram.data(), header) != key, "a reused picture slot includes later blocks in its cache key");
+
+        put<uint32_t>(ram, first + 4, first);
+        check(!con::textures::decodeLump(ram.data(), header, out), "a cyclic picture chain stops at the declared length");
+        put<uint32_t>(ram, first + 4, 0x01fffff0);
+        check(!con::textures::decodeLump(ram.data(), header, out), "a link without payload is refused");
+        put<uint32_t>(ram, first, 0x60000007u);
+        check(!con::textures::decodeLump(ram.data(), header, out), "an early RET cannot truncate an image");
+    }
+
     std::vector<uint8_t> tileCell(const std::vector<uint32_t> &codes)
     {
         constexpr uint32_t payload = 0x80, shared = 0x100;
@@ -330,6 +365,7 @@ int main()
     vqOneColour();
     tileTexture();
     lumpFourBit();
+    chainedPicture();
     modelBlends();
     meshTextures();
     std::printf(failures ? "%d failed\n" : "ok\n", failures);
