@@ -14,8 +14,6 @@ from con_game import stick_toward
 import con_route
 from routes import act1, coop
 
-NORMAL = {f'CON_{key}': '' for key in ('INVULNERABLE', 'ONE_HIT_KILL', 'GOLD', 'EXPERIENCE',
-                                       'INFINITE_MANA', 'DEBUG_MENU', 'WARP')}
 HUNT = 'vanquish9a8e'
 ARMOR = 'upgrade2502'
 
@@ -62,7 +60,7 @@ class PartyGame(Game):
 
 def boot(folder, card):
     return PartyGame(os.environ['CON_DRIVE_EXE'], os.environ['CON_DRIVE_ELF'], os.environ['CON_DRIVE_ISO'],
-                     folder, arguments=['--card-dir', str(card)], environment=NORMAL)
+                     folder, arguments=['--card-dir', str(card)], environment=con_route.NORMAL)
 
 
 def check_party(bot, count, quest):

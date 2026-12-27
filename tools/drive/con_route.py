@@ -6,6 +6,8 @@ from con_bot import Bot, Stuck
 from con_drive import Ended, Game
 
 CHEATS = {'CON_INVULNERABLE': '1', 'CON_ONE_HIT_KILL': '1'}
+NORMAL = {f'CON_{key}': '' for key in ('INVULNERABLE', 'ONE_HIT_KILL', 'GOLD', 'EXPERIENCE',
+                                       'INFINITE_MANA', 'DEBUG_MENU', 'WARP')}
 ATTEMPTS = 3
 
 
@@ -86,7 +88,11 @@ def main(name, steps, start=None):
     parser.add_argument('--from', dest='first', type=int, default=0)
     parser.add_argument('--to', dest='last', type=int, default=len(steps) - 1)
     parser.add_argument('--survey', action='store_true', help='describe the level the last step ends in')
+    parser.add_argument('--no-cheats', action='store_true',
+                        help='disable all cheats and keep checkpoints in the normal subdirectory')
     arguments = parser.parse_args()
+    if arguments.no_cheats:
+        arguments.states = os.path.join(arguments.states, 'normal')
     if not 0 <= arguments.first <= arguments.last < len(steps):
         parser.error(f'choose an ordered range of steps from 0 to {len(steps) - 1}')
     checkpoint = lambda n: os.path.join(arguments.states, f'{name}_{n:02d}_{steps[n].__name__}.state')
@@ -96,7 +102,7 @@ def main(name, steps, start=None):
     run_dir = os.path.join(arguments.states, 'run')
     os.makedirs(run_dir, exist_ok=True)
     with Game(os.environ['CON_DRIVE_EXE'], os.environ['CON_DRIVE_ELF'], os.environ['CON_DRIVE_ISO'], run_dir,
-              load_state=source, environment=CHEATS) as game:
+              load_state=source, environment=NORMAL if arguments.no_cheats else CHEATS) as game:
         bot = Bot(game, os.environ['CON_DRIVE_ELF'], run_dir)
         for n in range(arguments.first, arguments.last + 1):
             start = game.frame
