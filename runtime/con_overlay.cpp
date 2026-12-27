@@ -59,13 +59,8 @@ namespace con::overlay
                             &stacked[size_t(y / 2 + (y & 1) * field) * texture.width], texture.width * 4u);
         }
 
-        std::shared_ptr<const bozo::render::Texture> lookUp(const uint8_t *rdram, const R5900Context *ctx, uint32_t address)
+        std::shared_ptr<const bozo::render::Texture> cachedTexture(const uint8_t *rdram, uint32_t address, bool interleave)
         {
-            address &= 0x1ffffffu;
-            uint16_t flags;
-            std::memcpy(&flags, rdram + address + 8, 2);
-            const bool interleave = (flags & kStoredAsFields) &&
-                                    ((gpWord(rdram, ctx, kFieldMode) & 0xff) || gpWord(rdram, ctx, kFullHeightMode));
             const uint64_t key = con::textures::lumpKey(rdram, address) ^ uint64_t(interleave);
             if (const auto found = g_textures.find(key); found != g_textures.end())
                 return found->second;
@@ -80,6 +75,16 @@ namespace con::overlay
                 g_textures.clear();
             g_textures[key] = texture;
             return texture;
+        }
+
+        std::shared_ptr<const bozo::render::Texture> lookUp(const uint8_t *rdram, const R5900Context *ctx, uint32_t address)
+        {
+            address &= 0x1ffffffu;
+            uint16_t flags;
+            std::memcpy(&flags, rdram + address + 8, 2);
+            const bool interleave = (flags & kStoredAsFields) &&
+                                    ((gpWord(rdram, ctx, kFieldMode) & 0xff) || gpWord(rdram, ctx, kFullHeightMode));
+            return cachedTexture(rdram, address, interleave);
         }
 
         struct Pending
