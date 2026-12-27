@@ -24,6 +24,8 @@ load the copied card in each packaged game. Check that the selected character ap
 - [ ] Existing memory cards read and written.
 - [ ] Open the inventory with Select. Compare the weapons and armor tabs with the same class and gear on
   a console or PCSX2. Check the item pictures, selection outline and tooltip in both aspect settings.
+- [ ] Move the inventory cursor from an armor item to empty space and across the character stats.
+  Check that the arrow and its shadow stay distinct and the rows line up without stripes.
 - [ ] Unequip and re-equip a weapon. Check that the character on the pedestal changes with it, the menu
   closes to a clear gameplay view, and reopening it still shows the correct equipment.
 

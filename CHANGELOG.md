@@ -39,6 +39,7 @@ Nothing is released yet. What the port does so far, from your own USA disc (SLUS
 
 ### Fixed
 - The inventory shows item pictures, the green selection outline and the equipped character on the pedestal.
+- The inventory cursor and its shadow no longer appear striped.
 - Memory card saves could leave an empty slot and icon files. Saving, overwriting and loading a character now
   work across restarts. Windows builds also preserve slot names when reopening a folder card on a mapped
   drive under Wine.
@@ -57,7 +58,7 @@ Nothing is released yet. What the port does so far, from your own USA disc (SLUS
 - The sound recovers from a long frame over the next few instead of in one jump (BozoEngine 0.7.102).
 
 ### Changed
-- The build now uses BozoEngine 0.7.109.
+- The build now uses BozoEngine 0.7.111.
 
 ### Known issues
 - Not played by hand yet; the sound has been measured but not listened to.
