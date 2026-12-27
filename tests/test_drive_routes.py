@@ -318,6 +318,21 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(error.exception.code, 2)
         launch.assert_not_called()
 
+    def test_normal_run_clears_all_cheats_and_uses_separate_checkpoints(self):
+        argv = ['campaign', 'states', '--no-cheats', '--from', '1', '--to', '1']
+        env = dict(CON_DRIVE_EXE='game', CON_DRIVE_ELF='elf', CON_DRIVE_ISO='disc', CON_GOLD='100')
+        with patch.object(sys, 'argv', argv), patch.dict(os.environ, env), patch('os.makedirs'), \
+                patch('os.path.isfile', return_value=True), patch.object(con_route, 'Game') as launch, \
+                patch.object(con_route, 'Bot'), patch.object(con_route, 'play'), patch('sys.stdout'):
+            con_route.main('campaign', campaign.STEPS)
+        normal = os.path.join('states', 'normal')
+        self.assertEqual(launch.call_args.kwargs['environment'], dict(
+            CON_INVULNERABLE='', CON_ONE_HIT_KILL='', CON_GOLD='', CON_EXPERIENCE='',
+            CON_INFINITE_MANA='', CON_DEBUG_MENU='', CON_WARP=''))
+        self.assertEqual(launch.call_args.kwargs['load_state'], os.path.join(normal, 'campaign_00_new_game.state'))
+        launch.return_value.__enter__.return_value.save.assert_called_once_with(
+            os.path.join(normal, 'campaign_01_kelethin_guard.state'))
+
     def test_davel_already_spoke_on_arrival(self):
         bot = Mock()
         bot.flag.return_value = 1
