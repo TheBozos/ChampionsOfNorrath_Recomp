@@ -199,7 +199,8 @@ namespace con::overlay
 
         void textureDrawFloat(uint8_t *rdram, R5900Context *ctx, Runtime *)
         {
-            if (const auto texture = lookUp(rdram, ctx, getRegU32(ctx, 4))) {
+            // The float draw uses consecutive texture rows even when the field flag is set.
+            if (const auto texture = cachedTexture(rdram, getRegU32(ctx, 4) & 0x1ffffffu, false)) {
                 const float x = ctx->f[12], y = ctx->f[13];
                 drawQuad(g_pending, texture, int32_t(getRegU32(ctx, 5)), Clip{}, x, y, x + float(texture->width) * ctx->f[14],
                          y + float(texture->height) * ctx->f[15], 0, 0, 1, 1, getRegU32(ctx, 6));
