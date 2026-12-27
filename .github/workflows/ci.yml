@@ -40,7 +40,24 @@ jobs:
         run: |
           cmake -S launcher -B build/launcher -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build/launcher -j 4
-          test -f "build/launcher/CoN Launcher.exe"
+      - name: Run the Windows launcher and reject an invalid disc
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $release = Join-Path $env:RUNNER_TEMP 'CoN test kit'
+          $kit = Join-Path $release 'kit'
+          New-Item -ItemType Directory -Path $kit -Force
+          New-Item -ItemType Junction -Path "$release/source" -Target $PWD.Path
+          New-Item -ItemType Junction -Path "$kit/python" -Target $env:pythonLocation
+          Set-Content -Path "$kit/kit_manifest.json" -Value '{}'
+          [IO.File]::WriteAllBytes("$release/invalid.iso", [byte[]]::new(1MB))
+          $env:PS2X_USER_DIR = "$release/user"
+          $launcher = Resolve-Path 'build/launcher/CoN Launcher.exe'
+          $arguments = '--release "{0}" --self-check "{0}\invalid.iso" --report check.txt' -f $release
+          $process = Start-Process $launcher.Path -WorkingDirectory $release -Wait -PassThru -ArgumentList $arguments
+          $report = Get-Content "$release/check.txt"
+          $report
+          if ($process.ExitCode -ne 0 -or $report -notcontains 'self-check OK') { throw 'Launcher self-check failed' }
       - name: Build and test (Linux)
         if: runner.os == 'Linux'
         run: |
