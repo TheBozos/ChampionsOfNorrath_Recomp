@@ -22,6 +22,10 @@ load the copied card in each packaged game. Check that the selected character ap
 - [ ] Movies shown with their sound.
 - [ ] F2 Controls / Video / Cheats, save-state keys and fullscreen switching on the final package.
 - [ ] Existing memory cards read and written.
+- [ ] Open the inventory with Select. Compare the weapons and armor tabs with the same class and gear on
+  a console or PCSX2. Check the item pictures, selection outline and tooltip in both aspect settings.
+- [ ] Unequip and re-equip a weapon. Check that the character on the pedestal changes with it, the menu
+  closes to a clear gameplay view, and reopening it still shows the correct equipment.
 
 ## Packages
 

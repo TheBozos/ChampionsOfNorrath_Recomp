@@ -18,7 +18,7 @@ namespace con::overlay
 {
     namespace
     {
-        constexpr uint32_t kTextureDrawColor = 0x0016e658u;
+        constexpr uint32_t kTextureDrawColor = 0x0016e658u, kTextureDrawColorSpecialHalo = 0x0016e050u;
         constexpr uint32_t kFontPrint = 0x00173958u, kFontScissor = 0x00172e88u;
         constexpr uint32_t kTextureDrawSuperColor = 0x0016e860u, kTextureDrawFloat = 0x0016d978u;
         constexpr uint32_t kRectangleDraw = 0x0016ec08u;
@@ -87,13 +87,15 @@ namespace con::overlay
             std::shared_ptr<const bozo::render::Texture> texture;
             int32_t layer = 0;
             std::vector<bozo::render::Vertex> vertices;
+            bool additive = false;
         };
 
         std::vector<Pending> g_pending, g_fontPending;
         Clip g_fontClip;
 
         void drawQuad(std::vector<Pending> &queue, const std::shared_ptr<const bozo::render::Texture> &texture, int32_t layer,
-                      const Clip &clip, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, uint32_t colour)
+                      const Clip &clip, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1,
+                      uint32_t colour, bool additive = false)
         {
             const float left = std::max(x0, clip.x0), top = std::max(y0, clip.y0);
             const float right = std::min(x1, clip.x1), bottom = std::min(y1, clip.y1);
@@ -113,7 +115,8 @@ namespace con::overlay
             };
             queue.push_back({texture, layer,
                              {corner(left, top, ul, vt), corner(right, top, ur, vt), corner(left, bottom, ul, vb),
-                              corner(right, top, ur, vt), corner(right, bottom, ur, vb), corner(left, bottom, ul, vb)}});
+                              corner(right, top, ur, vt), corner(right, bottom, ur, vb), corner(left, bottom, ul, vb)},
+                             additive});
         }
 
         void textureDrawColor(uint8_t *rdram, R5900Context *ctx, Runtime *)
@@ -142,6 +145,51 @@ namespace con::overlay
                          flipU ? 1.0f : 0.0f, flipV ? 1.0f : 0.0f, flipU ? 0.0f : 1.0f, flipV ? 0.0f : 1.0f, getRegU32(ctx, 8));
             }
             ctx->pc = getRegU32(ctx, 31);
+        }
+
+        std::shared_ptr<const bozo::render::Texture> haloMask(const bozo::render::Texture &texture, uint8_t threshold)
+        {
+            const uint64_t key = texture.key ^ 0x48414c4f00000000ull ^ (uint64_t(threshold) << 8);
+            if (const auto found = g_textures.find(key); found != g_textures.end())
+                return found->second;
+            auto mask = std::make_shared<bozo::render::Texture>();
+            mask->key = key;
+            mask->version = 1;
+            mask->width = texture.width;
+            mask->height = texture.height;
+            mask->rgba.reserve(texture.rgba.size());
+            for (const uint32_t pixel : texture.rgba) {
+                const uint32_t alpha = pixel >> 24;
+                mask->rgba.push_back((alpha > threshold ? alpha << 24 : 0) | 0x00808080u);
+            }
+            if (g_textures.size() >= kMaxCached)
+                g_textures.clear();
+            g_textures[key] = mask;
+            return mask;
+        }
+
+        void textureDrawColorSpecialHalo(uint8_t *rdram, R5900Context *ctx, Runtime *)
+        {
+            const uint32_t colour = getRegU32(ctx, 8) & 0xffffffu;
+            const uint32_t stack = getRegU32(ctx, 29);
+            const uint32_t address = getRegU32(ctx, 4);
+            const int32_t layer = int32_t(getRegU32(ctx, 7));
+            const float x = float(int32_t(getRegU32(ctx, 5))), y = float(int32_t(getRegU32(ctx, 6)));
+            ctx->pc = getRegU32(ctx, 31);
+            if (!colour)
+                return;
+            const auto texture = lookUp(rdram, ctx, address);
+            if (!texture)
+                return;
+            const int32_t scroll = int32_t(gpWord(rdram, ctx, kScissorScroll));
+            Clip clip;
+            clip.x0 = float(std::max(int32_t(getRegU32(ctx, 10)), 0));
+            clip.y0 = float(std::max(int32_t(getRegU32(ctx, 11)) - scroll, 0));
+            clip.x1 = float(std::min(int32_t(guest<uint32_t>(rdram, stack)), 639)) + 1.0f;
+            clip.y1 = float(std::min(int32_t(guest<uint32_t>(rdram, stack + 8)) - scroll, 447)) + 1.0f;
+            const auto mask = haloMask(*texture, uint8_t(getRegU32(ctx, 9)));
+            drawQuad(g_pending, mask, layer, clip, x, y, x + float(texture->width), y + float(texture->height),
+                     0, 0, 1, 1, 0x80000000u | colour, true);
         }
 
         void textureDrawFloat(uint8_t *rdram, R5900Context *ctx, Runtime *)
@@ -254,6 +302,26 @@ namespace con::overlay
 
     namespace
     {
+        bozo::render::Material materialFor(const Pending &pending)
+        {
+            bozo::render::Material material;
+            material.blend = bozo::render::Material::Blend::Alpha;
+            if (pending.texture) {
+                material.tex0 = pending.texture->key;
+                material.alphaTest = true;
+                material.alphaRef = 1;
+                if (pending.additive)
+                    material.blend = bozo::render::Material::Blend::Additive;
+            } else {
+                material.textured = false;
+                material.directColour = true;
+            }
+            material.depthTest = false;
+            material.depthWrite = false;
+            material.clampU = material.clampV = true;
+            return material;
+        }
+
         // The present pass multiplies the frame by the screen colour (0x80 is unchanged): fades to black and flashes.
         void fade(const uint8_t *rdram, const R5900Context *ctx)
         {
@@ -288,30 +356,33 @@ namespace con::overlay
         }
     }
 
+    void prepareFrame(const uint8_t *rdram, const R5900Context *ctx)
+    {
+        if (int32_t(gpWord(rdram, ctx, kDisplayBlank)) > 0)
+            g_pending.clear();
+        // drawAddToList puts a 2D packet at the front of its layer's list: last queued, first drawn.
+        std::reverse(g_pending.begin(), g_pending.end());
+        std::stable_sort(g_pending.begin(), g_pending.end(), [](const Pending &a, const Pending &b) { return a.layer < b.layer; });
+    }
+
+    void submitBelow(int32_t layer)
+    {
+        // The world pass uses twice the horizontal units and an origin at the screen center.
+        constexpr float toWorld[16] = {2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -4096, -2048, 0, 1};
+        auto &renderer = bozo::render::Renderer::instance();
+        auto it = g_pending.begin();
+        while (it != g_pending.end() && it->layer < layer) {
+            renderer.draw(materialFor(*it), toWorld, it->vertices.data(), uint32_t(it->vertices.size()), it->texture);
+            ++it;
+        }
+        g_pending.erase(g_pending.begin(), it);
+    }
+
     void endFrame(const uint8_t *rdram, const R5900Context *ctx)
     {
         auto &renderer = bozo::render::Renderer::instance();
-        if (int32_t(gpWord(rdram, ctx, kDisplayBlank)) <= 0) {
-            // drawAddToList puts a 2D packet at the front of its layer's list: last queued, first drawn.
-            std::reverse(g_pending.begin(), g_pending.end());
-            std::stable_sort(g_pending.begin(), g_pending.end(), [](const Pending &a, const Pending &b) { return a.layer < b.layer; });
-            for (const Pending &pending : g_pending) {
-                bozo::render::Material material;
-                material.blend = bozo::render::Material::Blend::Alpha;
-                if (pending.texture) {
-                    material.tex0 = pending.texture->key;
-                    material.alphaTest = true;
-                    material.alphaRef = 1;
-                } else {
-                    material.textured = false;
-                    material.directColour = true;
-                }
-                material.depthTest = false;
-                material.depthWrite = false;
-                material.clampU = material.clampV = true;
-                renderer.drawOverlay(material, pending.vertices.data(), uint32_t(pending.vertices.size()), pending.texture);
-            }
-        }
+        for (const Pending &pending : g_pending)
+            renderer.drawOverlay(materialFor(pending), pending.vertices.data(), uint32_t(pending.vertices.size()), pending.texture);
         g_pending.clear();
         fade(rdram, ctx);
         bozo::render::Screen screen;
@@ -377,6 +448,7 @@ namespace con::overlay
     void install(bozo::port::Registry &runtime)
     {
         runtime.registerFunction(kTextureDrawColor, &textureDrawColor);
+        runtime.registerFunction(kTextureDrawColorSpecialHalo, &textureDrawColorSpecialHalo);
         runtime.registerFunction(kFontPrint, &fontPrint);
         runtime.registerFunction(kFontScissor, &fontScissor);
         runtime.registerFunction(kFontEnd, &fontEnd);

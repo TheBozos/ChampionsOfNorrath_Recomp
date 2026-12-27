@@ -46,7 +46,7 @@ set(BOZO_TMB_ELF "" CACHE FILEPATH "" FORCE)
 set(BOZO_APP ${CON_WINDOW} CACHE BOOL "" FORCE)
 add_subdirectory("${BOZO_ENGINE_DIR}" bozo)
 
-# BozoEngine 0.7.102 uses filesystem::relative for card entries. MinGW under Wine can fail to
+# BozoEngine uses filesystem::relative for card entries. MinGW under Wine can fail to
 # canonicalize a mapped drive even when the directory iterator has already opened the file.
 if(MINGW)
     set(mc_source "${BOZO_ENGINE_DIR}/runtime/libs/mc.cpp")

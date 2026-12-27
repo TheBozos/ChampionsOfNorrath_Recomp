@@ -3,6 +3,7 @@
 #include "con_characters.h"
 
 #include "con_lights.h"
+#include "con_overlay.h"
 #include "con_world.h"
 #include "con_textures.h"
 
@@ -246,7 +247,7 @@ namespace con::characters
             std::shared_ptr<const bozo::render::Texture> texture;
             bozo::render::Material material;
             std::array<float, 16> matrix{};
-            bool background = false;
+            int32_t layer = 1;
         };
 
         std::unordered_map<uint64_t, std::unique_ptr<Model>> g_models;
@@ -296,7 +297,7 @@ namespace con::characters
             std::array<float, 16> matrix{};
             Lights lights;
             uint32_t options = 0;
-            bool background = false;
+            int32_t layer = 1;
             bool halo = true;
         };
 
@@ -340,7 +341,7 @@ namespace con::characters
         const uint32_t stack = getRegU32(ctx, 29);
         std::memcpy(parent.matrix.data(), rdram + ((stack + 0x20u) & kRamMask), sizeof(parent.matrix));
         parent.options = guest<uint32_t>(rdram, getRegU32(ctx, 28) + uint32_t(kModelOptions));
-        parent.background = guest<int32_t>(rdram, stack + 0x70u) == 0;
+        parent.layer = guest<int32_t>(rdram, stack + 0x70u);
         for (const uint32_t i : {2u, 6u, 10u, 14u})
             parent.matrix[i] *= kCharacterDepth;
         parent.lights = con::lights::forCharacter(rdram, getRegU32(ctx, 28),
@@ -539,7 +540,7 @@ namespace con::characters
             }
         }
         for (Draw *draw : {&e, &d, &halo}) {
-            draw->background = style.background;
+            draw->layer = style.layer;
             if (style.options & kNoDepthWrite)
                 draw->material.depthWrite = false;
             if (style.options & kNoDepthTest)
@@ -559,9 +560,14 @@ namespace con::characters
     void submit(bool background)
     {
         auto &renderer = bozo::render::Renderer::instance();
-        for (const Draw &d : g_draws)
-            if (d.background == background)
-                renderer.draw(d.material, d.matrix.data(), d.vertices.data(), uint32_t(d.vertices.size()), d.texture);
+        constexpr int32_t kInventoryLayer = 4;
+        for (const Draw &d : g_draws) {
+            if ((d.layer == 0) != background)
+                continue;
+            if (d.layer == kInventoryLayer)
+                con::overlay::submitBelow(d.layer);
+            renderer.draw(d.material, d.matrix.data(), d.vertices.data(), uint32_t(d.vertices.size()), d.texture);
+        }
     }
 
     size_t pending() { return g_draws.size(); }

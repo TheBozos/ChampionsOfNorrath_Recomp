@@ -344,6 +344,26 @@ namespace con::textures
         constexpr uint16_t kRelocated = 0xa7fb;
         constexpr uint32_t kT32 = 0x00, kT8 = 0x13, kT4 = 0x14;
 
+        // Streamed pictures split a single GIF stream across DMAtags, including inside image data.
+        template <class Visit>
+        bool visitChain(Bytes ram, uint32_t address, Visit visit)
+        {
+            constexpr uint32_t kNext = 2, kRet = 6;
+            uint32_t at = ram.u32(address + 0x14) & (kRamBytes - 1);
+            uint32_t left = ram.u16(address + 6);
+            while (at && left && ram.has(at, 16)) {
+                const uint32_t tag = ram.u32(at), count = tag & 0xffff, id = (tag >> 28) & 7;
+                if (!count || count > left || !ram.has(at + 16, count * 16) || (id != kNext && id != kRet))
+                    return false;
+                visit(ram.data + at + 16, count * 16);
+                left -= count;
+                if (id == kRet)
+                    return left == 0;
+                at = ram.u32(at + 4) & (kRamBytes - 1);
+            }
+            return false;
+        }
+
         struct Upload
         {
             uint32_t format = 0, x = 0, y = 0, width = 0, height = 0;
@@ -478,6 +498,19 @@ namespace con::textures
     uint64_t lumpKey(const uint8_t *rdram, uint32_t address)
     {
         uint64_t hash = 0xcbf29ce484222325ull ^ address;
+        const Bytes ram{rdram, kRamBytes};
+        address &= kRamBytes - 1;
+        if (ram.has(address, kHeader) && ram.u16(address + 0xa) == kRelocated && !ram.u32(address + 0x10)) {
+            hash ^= uint64_t(ram.u32(address)) << 32 | ram.u32(address + 0xc);
+            visitChain(ram, address, [&](const uint8_t *bytes, uint32_t size) {
+                for (uint32_t i = 0; i < size; i += 8) {
+                    uint64_t word;
+                    std::memcpy(&word, bytes + i, sizeof(word));
+                    hash = (hash ^ word) * 0x100000001b3ull;
+                }
+            });
+            return hash;
+        }
         for (uint32_t i = 0; i < 0x20; ++i)
             hash = (hash ^ rdram[(address + 0x80 + i * 16) & 0x1ffffffu]) * 0x100000001b3ull;
         return hash;
@@ -486,7 +519,7 @@ namespace con::textures
     bool decodeLump(const uint8_t *rdram, uint32_t address, bozo::render::Texture &out)
     {
         static const std::array<uint8_t, 256> blockTexels = makeBlockTexels();
-        const Bytes memory{rdram, kRamBytes};
+        Bytes memory{rdram, kRamBytes};
         address &= kRamBytes - 1;
         if (!memory.has(address, 0x40))
             return false;
@@ -494,7 +527,18 @@ namespace con::textures
         const uint32_t qwords = memory.u16(size_t(address) + 6);
         const uint32_t format = (memory.u32(size_t(address) + 0xc) >> 6) & 63;
         uint32_t payload = memory.u32(size_t(address) + 0x10);
-        payload = memory.u16(size_t(address) + 0xa) == kRelocated ? payload & (kRamBytes - 1) : address + payload;
+        const bool relocated = memory.u16(address + 0xa) == kRelocated;
+        std::vector<uint8_t> chain;
+        if (relocated && !payload) {
+            chain.reserve(qwords * 16);
+            if (!visitChain(memory, address, [&](const uint8_t *bytes, uint32_t size) {
+                    chain.insert(chain.end(), bytes, bytes + size);
+                }))
+                return false;
+            memory = {chain.data(), chain.size()};
+        } else {
+            payload = relocated ? payload & (kRamBytes - 1) : address + payload;
+        }
         std::vector<Upload> uploads;
         if (!width || !height || !readUploads(memory, payload, size_t(payload) + size_t(qwords) * 16, uploads) || uploads.empty())
             return false;
