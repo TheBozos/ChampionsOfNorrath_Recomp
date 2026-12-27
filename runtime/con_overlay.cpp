@@ -306,17 +306,33 @@ namespace con::overlay
         }
     }
 
+    void prepareFrame(const uint8_t *rdram, const R5900Context *ctx)
+    {
+        if (int32_t(gpWord(rdram, ctx, kDisplayBlank)) > 0)
+            g_pending.clear();
+        // drawAddToList puts a 2D packet at the front of its layer's list: last queued, first drawn.
+        std::reverse(g_pending.begin(), g_pending.end());
+        std::stable_sort(g_pending.begin(), g_pending.end(), [](const Pending &a, const Pending &b) { return a.layer < b.layer; });
+    }
+
+    void submitBelow(int32_t layer)
+    {
+        // The world pass uses twice the horizontal units and an origin at the screen center.
+        constexpr float toWorld[16] = {2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -4096, -2048, 0, 1};
+        auto &renderer = bozo::render::Renderer::instance();
+        auto it = g_pending.begin();
+        while (it != g_pending.end() && it->layer < layer) {
+            renderer.draw(materialFor(*it), toWorld, it->vertices.data(), uint32_t(it->vertices.size()), it->texture);
+            ++it;
+        }
+        g_pending.erase(g_pending.begin(), it);
+    }
+
     void endFrame(const uint8_t *rdram, const R5900Context *ctx)
     {
         auto &renderer = bozo::render::Renderer::instance();
-        if (int32_t(gpWord(rdram, ctx, kDisplayBlank)) <= 0) {
-            // drawAddToList puts a 2D packet at the front of its layer's list: last queued, first drawn.
-            std::reverse(g_pending.begin(), g_pending.end());
-            std::stable_sort(g_pending.begin(), g_pending.end(), [](const Pending &a, const Pending &b) { return a.layer < b.layer; });
-            for (const Pending &pending : g_pending) {
-                renderer.drawOverlay(materialFor(pending), pending.vertices.data(), uint32_t(pending.vertices.size()), pending.texture);
-            }
-        }
+        for (const Pending &pending : g_pending)
+            renderer.drawOverlay(materialFor(pending), pending.vertices.data(), uint32_t(pending.vertices.size()), pending.texture);
         g_pending.clear();
         fade(rdram, ctx);
         bozo::render::Screen screen;

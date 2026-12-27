@@ -171,6 +171,7 @@ namespace con::graphics
             con::cheats::frame(rdram, ctx, rt);
             con::guestcall::frame(rdram, ctx, rt);
             con::widescreen::frame(rdram, ctx, rt);
+            con::overlay::prepareFrame(rdram, ctx);
             con::world::endFrame(clearColour);
             con::overlay::endFrame(rdram, ctx);
             bozo::port::frameEnd(rt, ctx);
