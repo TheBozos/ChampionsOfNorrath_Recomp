@@ -5,10 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
-## [0.1.0-alpha.1]
+## [0.1.0]
 
-This alpha requires your own USA disc image (SLUS-20565). The launcher builds the game locally.
-Back up existing memory cards before testing. Use in-game saves to carry progress between builds.
+You need your own USA disc image (SLUS-20565) and an OpenGL 3.3 driver. The launcher builds the game locally.
+Back up existing memory cards before upgrading. Use in-game saves to carry progress between builds.
 
 An automated solo run reached the ending with cheats disabled and temporary checkpoint retries.
 Two to four virtual players completed the opening quest together.
@@ -67,7 +67,8 @@ Two to four virtual players completed the opening quest together.
 
 ### Known issues
 - Occasional frame hitches and audio underruns were recorded, especially under CPU load.
-- Testing used scripted inputs and virtual audio. Physical gamepads, display timing, listening tests and
-  extended local co-op still need hands-on checks.
-- Windows gameplay was tested under Wine. Gameplay on a clean Windows PC remains unverified.
+- Linux detected an Xbox 360 controller as player 1. Physical button input, display timing, sound quality
+  and extended local co-op still need hands-on checks.
+- A Windows 11 VM loaded an Act V save using Mesa software rendering. The VM's default graphics driver
+  lacked the required OpenGL support. Gameplay on a clean Windows PC remains unverified.
 - The online-mode promotional movie remains untested.

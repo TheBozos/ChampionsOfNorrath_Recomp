@@ -58,7 +58,7 @@ Everything runs native, with no emulated GS, VU or IOP hardware and nothing read
 | Cutscenes and movies | 🔧 The game renders campaign cutscenes in real time. The ending played with stereo audio in a capture. The separate online-mode promo remains untested. |
 | Window | 🔧 OpenGL kept the simulation near 60 frames/s at one checkpoint in each act. Tests also recorded occasional long frames and audio underruns, particularly under CPU load. Frame pacing on a physical display still needs testing. |
 | Widescreen | 🔧 The Video tab's Widescreen option shows more of the world at 16:9 and keeps the HUD centred at 4:3 (`CON_WIDESCREEN=1` headless). Checked at [one checkpoint in each act](docs/RELEASE_CHECKLIST.md#five-act-window-check) and across save-state loads. |
-| Windows build | 🔧 Windows CI compiles the game sources against a stand-in for the code generated from the disc. Under Wine, the packaged Windows kit built `norrath.exe` offline from the USA disc and the launcher started it. The llvm-mingw cross-build also reached Kelethin under Wine with the same headless memory image as Linux. A native Windows playthrough is still pending. |
+| Windows build | 🔧 Windows CI uses a stand-in for the code generated from the disc. Under Wine, the packaged Windows kit built `norrath.exe` offline from the USA disc. That executable loaded an Act V memory card in a Windows 11 VM using Mesa software rendering. A full Windows playthrough remains open. |
 
 ✅ works · 🔧 in progress · ⏳ not reached yet
 
@@ -90,7 +90,7 @@ builds on a BozoEngine checkout instead. Fixes made for this port that are not s
 
 ## Requirements
 
-- Linux (developed on Arch). Windows is the goal: its build runs under Wine, and has not been tried on Windows itself yet.
+- Linux (developed on Arch) or 64-bit Windows 10 version 1903 or later. The launcher and game need OpenGL 3.3.
 - CMake 3.21+, Ninja, Clang or GCC with C++20, Python 3
 - FFmpeg development libraries for BozoEngine's movie decoder (`BOZO_FFMPEG_ROOT` names a folder of them)
 - Your own copy of `SLUS-20565` as a disc image
