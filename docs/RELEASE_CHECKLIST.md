@@ -56,6 +56,9 @@ load the copied card in each packaged game. Check that the selected character ap
 - [ ] On a fresh standard-user Windows installation: SmartScreen/Mark of the Web, Defender, no MSYS2/Python/git
   installed.
 - [ ] A gamepad and 150%/200% display scaling checked on real hardware.
+- [ ] In Settings, choose windowed mode and 2x texture upscaling. At the smallest window size,
+  scroll to the update toggle, change it and restore its value. Check that the footer stays clear
+  of the controls and switching back to Play shows the top of the panel. Repeat in French.
 - [ ] Remaining limitations are recorded in the release notes before publication.
 
 The development PC can verify the build-kit flow in a VM and under Proton, but cannot prove the fresh-OS, SmartScreen or

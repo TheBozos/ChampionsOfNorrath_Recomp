@@ -43,6 +43,7 @@ Two to four virtual players completed the opening quest together.
   itself compiled on both (`con_compile_check`, against a stand-in for the code generated from the disc).
 
 ### Fixed
+- Long launcher panels scroll above the footer so the last Settings controls remain reachable.
 - The inventory shows item pictures, the green selection outline and the equipped character on the pedestal.
 - The inventory cursor and its shadow no longer appear striped.
 - Memory card saves could leave an empty slot and icon files. Saving, overwriting and loading a character now
