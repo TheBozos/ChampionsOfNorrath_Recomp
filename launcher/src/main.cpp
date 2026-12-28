@@ -1567,7 +1567,13 @@ static void drawFrame(App &app)
     const float cardW = std::min(W - 2 * gutter, S(1040));
     const float pad = 30;
     const float inner = cardW - 2 * S(pad);
-    ImGui::SetCursorScreenPos(ImVec2(gutter, S(208)));
+    const float top = S(208);
+    const float footer = H - S(46);
+    ImGui::SetCursorScreenPos(ImVec2(0, top));
+    ImGui::PushID(static_cast<int>(app.tab));
+    ImGui::BeginChild("##content", ImVec2(W, std::max(1.0f, footer - S(12) - top)),
+                      ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
+    ImGui::SetCursorPosX(gutter);
     ui::beginCard(cardW, pad);
     switch (app.phase)
     {
@@ -1591,9 +1597,11 @@ static void drawFrame(App &app)
         break;
     }
     ui::endCard();
+    ImGui::EndChild();
+    ImGui::PopID();
 
     // The footer: the site, the version.
-    ImGui::SetCursorScreenPos(ImVec2(gutter - S(2), H - S(46)));
+    ImGui::SetCursorScreenPos(ImVec2(gutter - S(2), footer));
     if (ui::button("RecompWatcher \xE2\x80\xBA##site", ImVec2(0, 0), ui::Kind::Quiet, true, 16))
         plat::open(kSiteUrl);
     ImGui::SameLine(0, S(16));
