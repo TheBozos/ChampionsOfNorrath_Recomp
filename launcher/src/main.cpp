@@ -1968,6 +1968,13 @@ struct Selftest
                                  stoppedShot = 1;
                                  return false;
                              }
+                             if (app.phase == Phase::Ready && app.cfg.buildPending)
+                             {
+                                 say("FAIL build stopped before completion");
+                                 failed = true;
+                                 app.quit = true;
+                                 return true;
+                             }
                              for (const BuildStep &s : app.model.steps)
                                  say("  %s", s.id + " " + (s.state == BuildStep::State::Skipped ? std::string("skipped") : std::to_string(s.seconds) + " s"));
                              say("build ended after %s s: %s", std::to_string(plat::now() - buildStart),
