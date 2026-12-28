@@ -41,6 +41,10 @@ load the copied card in each packaged game. Check that the selected character ap
 - [ ] Extract the player zip, then build from the USA disc with only its bundled kit, offline.
 - [ ] Test a path with spaces/non-ASCII, cancellation/resume, Play and restart, and a disc image on another drive (the
   game folder then keeps a copy of it).
+- [ ] With an older playable build present, start `--selftest <iso> --shots <scratch>` on an update that
+  requires recompilation. Click Stop during compilation. Expect exit code 1, a stopped build in
+  `selftest.log` and no game launch. On a fresh copy, add `--cancel` and let the launcher stop and
+  resume automatically. Check that the log shows the resume before Play and both processes exit with code 0.
 - [ ] `ChampionsOfNorrath_Recomp-<version>-linux.tar.gz` contains one `ChampionsOfNorrath_Recomp/` folder with
   `con-launcher` (0755), passes `make_release.py --verify-zip` and its SHA-256 check, and contains no game file.
 - [ ] Linux: extract the archive, then build from the USA disc with the system's toolchain and the archive's kit; the

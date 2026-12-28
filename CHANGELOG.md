@@ -52,6 +52,8 @@ Two to four virtual players completed the opening quest together.
   avoiding a reserved device name in the build directory.
 - The launcher's self-test asks the game to close once. Repeated close requests could interrupt a clean
   shutdown and report exit code 143 on Linux.
+- Stopping a rebuild during the launcher self-test now fails the test. Previously it could run the
+  older executable and report success.
 - Timer events could interrupt game functions called by the automap, cheats and widescreen view and crash the game.
   These calls now use a copy of the processor context.
 - Fire glows draw behind the flames so the translucent glow no longer dims the bright centre.
