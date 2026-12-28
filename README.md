@@ -24,10 +24,15 @@ Not an emulator: the game's own MIPS R5900 code, rebuilt as a native program, dr
 
 ## Status
 
-**Bring-up. It draws the game natively, headless and in a window.** The [scripted gameplay checks](#gameplay-checks)
-took one character from a new game through all five acts to the ending in one headless run. The bot completed
-all 146 steps with Invulnerable and One-hit kill enabled. It retried five steps in place and never loaded a
-checkpoint. The full campaign still needs a run without cheats, hands-on play and listening checks.
+**A solo character has defeated Innoruuk and reached the ending with cheats disabled.** The run used
+scripted controller input, a level 2 memory card from the opening quest and temporary checkpoints for
+retries across all five acts. Replaying from the killing blow produced an identical ending checkpoint.
+In a separate Act V test, saving in the Plane of Air, restarting, overwriting the slot and restarting
+again preserved the character, story progress and unlocked gates.
+
+The [scripted gameplay checks](#gameplay-checks) also completed all 146 steps in one headless process
+with Invulnerable and One-hit kill enabled. An uninterrupted run with cheats disabled, hands-on play
+and listening checks remain open.
 
 With cheats off, a solo character took damage, died, respawned and completed the first quest across two
 memory-card saves and restarts. Parties of two, three and four local players also completed the quest.
@@ -50,8 +55,8 @@ Everything runs native, with no emulated GS, VU or IOP hardware and nothing read
 | Textures: native decoder reading the disc image's `.TEX` files at run time | 🔧 all 650,820 decode; drawn on the level's geometry |
 | 3D: native meshes | 🔧 level geometry lit by the level's point lights (torch pools on the floors), scenery models and lit, skinned characters with their equipment and particle sprites (torch fire, embers, glows) draw with the game's camera, spark lines and web strands, heat haze, glow halos, spell glows (healing shafts, the recall column) and weapon trails included, character shadows and environment-mapped surfaces, water tiles and floor decals (blood pools, splats, scorch marks) |
 | 2D, menus and HUD | 🔧 the game's sprite and font calls drawn natively, menus, dialogs, slider and highlight boxes, cinematic letterbox bars and screen fades show, and the automap (full screen and corner), with its fog of war, markers and icons |
-| Movies | ✅ none needed: the game's cutscenes run in its engine, and its only movie is an online-mode promo |
-| Window | 🔧 OpenGL kept the game simulation near 60 frames/s at one checkpoint in each act. Kelethin showed fewer pictures, especially in widescreen. Frame pacing on a physical display still needs testing. |
+| Cutscenes and movies | 🔧 The game renders campaign cutscenes in real time. The ending played with stereo audio in a capture. The separate online-mode promo remains untested. |
+| Window | 🔧 OpenGL kept the simulation near 60 frames/s at one checkpoint in each act. Tests also recorded occasional long frames and audio underruns, particularly under CPU load. Frame pacing on a physical display still needs testing. |
 | Widescreen | 🔧 The Video tab's Widescreen option shows more of the world at 16:9 and keeps the HUD centred at 4:3 (`CON_WIDESCREEN=1` headless). Checked at [one checkpoint in each act](docs/RELEASE_CHECKLIST.md#five-act-window-check) and across save-state loads. |
 | Windows build | 🔧 Windows CI compiles the game sources against a stand-in for the code generated from the disc. Under Wine, the packaged Windows kit built `norrath.exe` offline from the USA disc and the launcher started it. The llvm-mingw cross-build also reached Kelethin under Wine with the same headless memory image as Linux. A native Windows playthrough is still pending. |
 

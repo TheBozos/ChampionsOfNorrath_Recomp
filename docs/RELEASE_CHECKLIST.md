@@ -19,9 +19,13 @@ load the copied card in each packaged game. Check that the selected character ap
 
 - [ ] The Windows build of the game (`norrath.exe`) built and run from the USA disc.
 - [ ] Played by hand from the title screen into a level, with sound listened to.
-- [ ] Movies shown with their sound.
+- [ ] Watch an in-engine cutscene and listen for missing audio, dropouts and sync drift.
+- [ ] Check the online-mode promotional movie with sound separately.
 - [ ] F2 Controls / Video / Cheats, save-state keys and fullscreen switching on the final package.
 - [ ] Existing memory cards read and written.
+- [ ] Use a copy of a late-game card. Save at a save point, restart, load, overwrite the slot and
+  restart again. Compare the area, level, XP, gold, active quests and unlocked gates after each load.
+  Keep the original card untouched. A save state bypasses the card load path.
 - [ ] Open the inventory with Select. Compare the weapons and armor tabs with the same class and gear on
   a console or PCSX2. Check the item pictures, selection outline and tooltip in both aspect settings.
 - [ ] Move the inventory cursor from an armor item to empty space and across the character stats.
