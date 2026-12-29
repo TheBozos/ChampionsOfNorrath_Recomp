@@ -63,6 +63,9 @@ The Snowblind logo and the in-engine campaign cutscenes are separate checks.
 - [ ] The player zip passes `make_release.py --verify-zip` and its SHA-256 check. It contains no game file.
 - [ ] The corresponding-source zip and the licences accompany the release.
 - [ ] Extract the player zip, then build from the USA disc with only its bundled kit, offline.
+- [ ] After a successful launcher self-test, repeat it in the same scratch user folder with a missing
+  disc path. Expect exit code 1 and `FAIL disc check` in the new log. The launcher must stop before
+  `build started` even though the previous disc is still available.
 - [ ] Test a path with spaces/non-ASCII, cancellation/resume, Play and restart, and a disc image on another drive (the
   game folder then keeps a copy of it).
 - [ ] With an older playable build present, start `--selftest <iso> --shots <scratch>` on an update that
