@@ -363,6 +363,7 @@ struct App
     plat::Process checker;
     bool checking = false;
     std::string checkingPath, discError, discErrorDetail;
+    bool rejectedNonIso = false;
 
     // The build.
     plat::Process builder;
@@ -685,6 +686,7 @@ struct App
         std::string error;
         discError.clear();
         discErrorDetail.clear();
+        rejectedNonIso = false;
         if (!checker.start(p.python, args, p.source, true, error))
         {
             discError = L("The disc could not be checked.", "Le disque n'a pas pu être vérifié.");
@@ -700,18 +702,18 @@ struct App
         if (!checking || checker.running())
             return;
         checker.drain(1000);
-        std::string ok, err;
+        std::string ok, err, diagnostic;
         for (const std::string &line : checker.takeLines())
         {
-            if (line.rfind("OK", 0) == 0)
+            if (line.rfind("OK ", 0) == 0)
                 ok = line;
             else if (line.rfind("ERROR verify ", 0) == 0)
                 err = line.substr(13);
-            else if (err.empty() && !line.empty() && line.rfind("INFO", 0) != 0)
-                err = line;
+            else if (diagnostic.empty() && !line.empty() && line.rfind("INFO", 0) != 0)
+                diagnostic = line;
         }
         checking = false;
-        if (!ok.empty() && checker.exitCode() == 0)
+        if (!ok.empty() && err.empty() && checker.exitCode() == 0)
         {
             cfg.disc = checkingPath; // a new disc: con_build's verify key changes, the rest follows
             saveConfig();
@@ -721,7 +723,8 @@ struct App
             return;
         }
         // In plain words, with con_build's own message under it.
-        discErrorDetail = err;
+        discErrorDetail = err.empty() ? diagnostic : err;
+        rejectedNonIso = checker.exitCode() == 1 && err.find("not an ISO9660 disc image") != std::string::npos;
         if (err.find("boots") != std::string::npos)
             discError = L("This disc image is another game, or another release. Only the USA disc (SLUS-20565) is "
                           "supported.",
@@ -732,8 +735,10 @@ struct App
                           "Cette copie diffère du disque d'origine : modifiée ou abîmée. Refaites une copie de votre disque.");
         else if (err.find("does not exist") != std::string::npos)
             discError = L("This file is no longer there.", "Ce fichier n'existe plus.");
-        else
+        else if (rejectedNonIso || err.find("no boot file found") != std::string::npos)
             discError = L("This file is not a PS2 disc image.", "Ce fichier n'est pas une image disque PS2.");
+        else
+            discError = L("The disc could not be checked.", "Le disque n'a pas pu être vérifié.");
     }
 
     // -- the build
@@ -1922,6 +1927,12 @@ struct Selftest
                              if (t < 0.2 || app.checking)
                                  return false;
                              say("disc check: %s", app.discError.empty() ? "ok" : app.discError);
+                             if (!app.discError.empty())
+                             {
+                                 say("FAIL disc check: %s", app.discErrorDetail);
+                                 failed = true;
+                                 app.quit = true;
+                             }
                              return true;
                          }});
         steps.push_back(shot("05-ready"));
@@ -2178,7 +2189,7 @@ static int selfCheck(const std::string &release, const std::string &file, const 
                 say("disc check: " + (app.discError.empty() ? std::string("accepted") : app.discError) + " / " +
                     app.discErrorDetail);
                 // Refused as not a disc: the launcher ran the kit's Python and con_build and read its answer.
-                if (app.discErrorDetail.find("not an ISO9660 disc image") == std::string::npos)
+                if (!app.rejectedNonIso)
                 {
                     say("FAIL expected con_build's \"not an ISO9660 disc image\"");
                     ok = false;
