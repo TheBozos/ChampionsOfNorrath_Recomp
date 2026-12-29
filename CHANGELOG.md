@@ -44,6 +44,8 @@ Two to four virtual players completed the opening quest together.
   itself compiled on both (`con_compile_check`, against a stand-in for the code generated from the disc).
 
 ### Fixed
+- The game shows the opening legal screen from the player's executable while loading. Large 32-bit
+  textures now decode across packet boundaries without shifting rows.
 - The launcher now distinguishes a failed disc check from an invalid image. If the check fails,
   the self-test stops before it can build from a previously selected disc.
 - Long launcher panels scroll above the footer so the last Settings controls remain reachable.

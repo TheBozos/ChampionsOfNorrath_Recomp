@@ -215,6 +215,31 @@ namespace
         check(!con::textures::decodeLump(ram.data(), address, out), "a format with no decoder is refused");
     }
 
+    void splitImage()
+    {
+        constexpr uint32_t header = 0x1000;
+        std::vector<uint8_t> ram(0x2000000), packet, pixels(48);
+        for (uint32_t i = 0; i < 12; ++i)
+            put<uint32_t>(pixels, 4 * i, 0x80000000u + i);
+        upload(packet, 0, 0, 0, 6, 2, {pixels.begin(), pixels.begin() + 16});
+        for (size_t i : {16, 32}) {
+            gifTag(packet, 1, 2, 0);
+            packet.insert(packet.end(), pixels.begin() + i, pixels.begin() + i + 16);
+        }
+        put<uint16_t>(ram, header, 6);
+        put<uint16_t>(ram, header + 2, 2);
+        put<uint16_t>(ram, header + 6, uint16_t(packet.size() / 16));
+        put<uint32_t>(ram, header + 0x10, 0x80);
+        std::memcpy(ram.data() + header + 0x80, packet.data(), packet.size());
+
+        bozo::render::Texture out;
+        check(con::textures::decodeLump(ram.data(), header, out) && out.rgba.size() == 12 &&
+                  std::memcmp(out.rgba.data(), pixels.data(), pixels.size()) == 0,
+              "IMAGE tags inside rows do not become pixels");
+        put<uint16_t>(ram, header + 6, uint16_t(packet.size() / 16 - 1));
+        check(!con::textures::decodeLump(ram.data(), header, out), "a final IMAGE cannot read past the declared packet");
+    }
+
     void chainedPicture()
     {
         constexpr uint32_t header = 0x1000, first = 0x4000, last = 0x2000, split = 7 * 16;
@@ -365,6 +390,7 @@ int main()
     vqOneColour();
     tileTexture();
     lumpFourBit();
+    splitImage();
     chainedPicture();
     modelBlends();
     meshTextures();

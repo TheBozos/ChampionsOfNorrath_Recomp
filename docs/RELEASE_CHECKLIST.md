@@ -18,6 +18,8 @@ load the copied card in each packaged game. Check that the selected character ap
 ## Game
 
 - [ ] The Windows build of the game (`norrath.exe`) built and run from the USA disc.
+- [ ] Record the window from a cold start. Check the legal screen before the Sony logo for shifted
+  rows and a seam between the two halves. It can last a single display frame on a fast PC.
 - [ ] Played by hand from the title screen into a level, with sound listened to.
 - [ ] Watch an in-engine cutscene and listen for missing audio, dropouts and sync drift.
 - [ ] [Check the disc for the online promo](#online-promo). If present, verify picture and sound separately.

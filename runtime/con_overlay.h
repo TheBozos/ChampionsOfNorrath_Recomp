@@ -16,6 +16,7 @@ namespace con::overlay
     };
 
     void install(bozo::port::Registry &runtime);
+    void showStartup(const uint8_t *rdram);
     void prepareFrame(const uint8_t *rdram, const R5900Context *ctx);
     void submitBelow(int32_t layer);
     void endFrame(const uint8_t *rdram, const R5900Context *ctx);

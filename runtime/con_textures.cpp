@@ -367,7 +367,7 @@ namespace con::textures
         struct Upload
         {
             uint32_t format = 0, x = 0, y = 0, width = 0, height = 0;
-            size_t data = 0;
+            size_t data = 0, bytes = 0;
         };
 
         bool readUploads(Bytes memory, size_t at, size_t end, std::vector<Upload> &uploads)
@@ -399,11 +399,12 @@ namespace con::textures
                         }
                     }
                 } else if (kind == 2) {
-                    if (!memory.has(at, size_t(loops) * 16))
+                    current.bytes = size_t(loops) * 16;
+                    if (current.bytes > end - at || !memory.has(at, current.bytes))
                         return false;
                     current.data = at;
                     uploads.push_back(current);
-                    at += size_t(loops) * 16;
+                    at += current.bytes;
                 } else {
                     return false;
                 }
@@ -555,9 +556,25 @@ namespace con::textures
 
         if (format == kT32) {
             const Upload &u = uploads[0];
-            if (!memory.has(u.data, size_t(u.width) * u.height * 4))
-                return false;
-            rows(u, [&](uint32_t x, uint32_t y, uint32_t &pixel) { pixel = memory.u32(u.data + (size_t(y) * u.width + x) * 4); });
+            const size_t bytes = size_t(u.width) * u.height * 4;
+            Bytes pixels{memory.data + u.data, u.bytes};
+            std::vector<uint8_t> joined;
+            if (u.bytes < bytes) {
+                // Consecutive GIF IMAGE tags continue the same transfer, even mid-row.
+                size_t next = u.data;
+                for (const Upload &part : uploads) {
+                    if (part.data != next)
+                        break;
+                    joined.insert(joined.end(), memory.data + part.data, memory.data + part.data + part.bytes);
+                    if (joined.size() >= bytes)
+                        break;
+                    next = part.data + part.bytes + 16;
+                }
+                if (joined.size() < bytes)
+                    return false;
+                pixels = {joined.data(), joined.size()};
+            }
+            rows(u, [&](uint32_t x, uint32_t y, uint32_t &pixel) { pixel = pixels.u32((size_t(y) * u.width + x) * 4); });
             return true;
         }
         if ((format != kT8 && format != kT4) || uploads.size() < 2)
