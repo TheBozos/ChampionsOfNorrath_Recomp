@@ -362,6 +362,31 @@ namespace con::overlay
         }
     }
 
+    void showStartup(const uint8_t *rdram)
+    {
+        std::vector<Pending> halves;
+        float y = 0;
+        for (const uint32_t address : {0x01e00000u, 0x01e8c100u}) {
+            if (guest<uint16_t>(rdram, address) != 640 || guest<uint16_t>(rdram, address + 2) != 224)
+                return;
+            auto texture = cachedTexture(rdram, address, false);
+            if (!texture)
+                return;
+            drawQuad(halves, texture, 0, Clip{}, 0, y, 640, y + 224, 0, 0, 1, 1, 0x80808080u);
+            y += 224;
+        }
+
+        auto &renderer = bozo::render::Renderer::instance();
+        for (const auto &half : halves) {
+            bozo::render::Material material;
+            material.tex0 = half.texture->key;
+            material.blend = bozo::render::Material::Blend::Opaque;
+            material.clampU = material.clampV = true;
+            renderer.drawOverlay(material, half.vertices.data(), uint32_t(half.vertices.size()), half.texture);
+        }
+        renderer.publishOverlay({kOriginX, kOriginY, 640, 448});
+    }
+
     void prepareFrame(const uint8_t *rdram, const R5900Context *ctx)
     {
         if (int32_t(gpWord(rdram, ctx, kDisplayBlank)) > 0)

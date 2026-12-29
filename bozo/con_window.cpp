@@ -7,6 +7,7 @@
 #include "con_audio.h"
 #include "con_cheats_tab.h"
 #include "con_functions.h"
+#include "con_overlay.h"
 #include "con_state_options.h"
 #include "con_widescreen.h"
 #include "con_world.h"
@@ -212,6 +213,8 @@ int main(int argc, char **argv)
         };
 
     bozo::render::Renderer::instance().setEnabled(true);
+    if (opt.loadState.empty() || opt.loadStateFrame)
+        con::overlay::showStartup(host.eeRam());
     con::world::setDiscImage(opt.iso);
 
     bozo::app::Game game;
