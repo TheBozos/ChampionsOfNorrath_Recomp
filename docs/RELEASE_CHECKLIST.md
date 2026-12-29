@@ -20,7 +20,7 @@ load the copied card in each packaged game. Check that the selected character ap
 - [ ] The Windows build of the game (`norrath.exe`) built and run from the USA disc.
 - [ ] Played by hand from the title screen into a level, with sound listened to.
 - [ ] Watch an in-engine cutscene and listen for missing audio, dropouts and sync drift.
-- [ ] Check the online-mode promotional movie with sound separately.
+- [ ] [Check the disc for the online promo](#online-promo). If present, verify picture and sound separately.
 - [ ] F2 Controls / Video / Cheats, save-state keys and fullscreen switching on the final package.
 - [ ] Existing memory cards read and written.
 - [ ] Use a copy of a late-game card. Save at a save point, restart, load, overwrite the slot and
@@ -32,6 +32,30 @@ load the copied card in each packaged game. Check that the selected character ap
   Check that the arrow and its shadow stay distinct and the rows line up without stripes.
 - [ ] Unequip and re-equip a weapon. Check that the character on the pedestal changes with it, the menu
   closes to a clear gameplay view, and reopening it still shows the correct equipment.
+
+### Online promo
+
+The USA executable references `movies\eqoa.pss`. Neither layer of the tested US disc contained that file.
+To repeat the check from the repository root with BozoEngine available, set `ISO` to the disc image path and run
+
+```sh
+python3 - "$ISO" <<'PY'
+import sys
+from BozoEngine.tools.native_pack.ps2_disc import Disc
+
+disc = Disc(sys.argv[1])
+try:
+    print(disc.boot_elf(), len(disc.volumes), 'volumes')
+    print('Promo present:', disc.find('MOVIES/EQOA.PSS') is not None)
+    print('PSS files:', [e.path for e in disc.entries() if e.path.upper().endswith('.PSS')])
+finally:
+    disc.close()
+PY
+```
+
+Confirm `SLUS_205.65` and two volumes. If the lookup is false and the PSS list is empty, record promo
+playback as **not applicable** for that image. Investigate other results before closing the check.
+The Snowblind logo and the in-engine campaign cutscenes are separate checks.
 
 ## Packages
 
