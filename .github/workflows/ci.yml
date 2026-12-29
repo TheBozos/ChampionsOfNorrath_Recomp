@@ -70,6 +70,21 @@ jobs:
           cmake -S launcher -B build/launcher -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build/launcher -j 4
           build/launcher/con-launcher --version | grep -qx 'version dev'
+      - name: Distinguish invalid images from disc checker failures
+        if: runner.os == 'Linux'
+        run: |
+          release="$RUNNER_TEMP/CoN test kit"
+          mkdir -p "$release/kit" "$release/bin"
+          ln -s "$PWD" "$release/source"
+          echo '{}' > "$release/kit/kit_manifest.json"
+          truncate -s 1M "$release/invalid.iso"
+          export PS2X_USER_DIR="$release/user" LC_ALL=C
+          check=(build/launcher/con-launcher --release "$release" --self-check "$release/invalid.iso")
+          "${check[@]}" | grep -Fx 'self-check OK'
+          printf '%s\n' '#!/bin/sh' 'echo "checker failed: not an ISO9660 disc image" >&2' 'exit 1' > "$release/bin/python3"
+          chmod +x "$release/bin/python3"
+          if PATH="$release/bin:$PATH" "${check[@]}" > "$release/failure.log"; then exit 1; fi
+          grep -F 'The disc could not be checked. / checker failed' "$release/failure.log"
       - name: Release tools' tests
         run: python -m unittest discover -s tests -v
       - name: Python syntax

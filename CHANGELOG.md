@@ -28,6 +28,7 @@ Two to four virtual players completed the opening quest together.
 - 2D drawn natively: the game's sprites and font, menus, dialogs, the HUD, untextured boxes and the automap (full
   screen and corner) with its fog of war, markers and icons.
 - The game renders campaign cutscenes in real time. BozoEngine handles prerecorded movies separately.
+  The executable references an online promo (`movies\eqoa.pss`) that was absent from the tested US disc.
 - Save states: F5 saves, F7 loads and F6 picks the slot in the window; `--save-state`, `--load-state` and `--dump-ram`
   on the runners.
 - Cheats: a Cheats tab in the settings window (F2) and the `CON_*` launch switches (invulnerable, the developers' pause
@@ -43,6 +44,8 @@ Two to four virtual players completed the opening quest together.
   itself compiled on both (`con_compile_check`, against a stand-in for the code generated from the disc).
 
 ### Fixed
+- The launcher now distinguishes a failed disc check from an invalid image. If the check fails,
+  the self-test stops before it can build from a previously selected disc.
 - Long launcher panels scroll above the footer so the last Settings controls remain reachable.
 - The inventory shows item pictures, the green selection outline and the equipped character on the pedestal.
 - The inventory cursor and its shadow no longer appear striped.
@@ -74,4 +77,3 @@ Two to four virtual players completed the opening quest together.
   and extended local co-op still need hands-on checks.
 - A Windows 11 VM loaded an Act V save using Mesa software rendering. The VM's default graphics driver
   lacked the required OpenGL support. Gameplay on a clean Windows PC remains unverified.
-- The online-mode promotional movie remains untested.
