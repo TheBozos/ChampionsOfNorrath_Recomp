@@ -439,7 +439,7 @@ class Release:
     # -- the kit
 
     def kit_tool(self):
-        return [sys.executable, '-I', os.path.join(self.source, 'scripts', 'make_build_kit.py')]
+        return [sys.executable, '-I', '-B', os.path.join(self.source, 'scripts', 'make_build_kit.py')]
 
     def step_kit(self):
         rmtree(self.kit)
