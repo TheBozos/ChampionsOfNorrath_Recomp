@@ -436,6 +436,35 @@ class ReleaseTests(unittest.TestCase):
             subprocess.run([sys.executable, '-c', code], check=True, timeout=15)
             self.assertEqual((base / 'out/source.txt').read_bytes(), content)
 
+    def test_source_export_leaves_out_the_engines_compiled_libraries(self):
+        with tempfile.TemporaryDirectory() as folder:
+            release = object.__new__(make_release.Release)
+            release.stage = os.path.join(folder, 'stage')
+            release.source = os.path.join(release.stage, 'source')
+            release.downloads = os.path.join(folder, 'downloads')
+            release.commit, release.version, release.commit_date = 'a' * 40, '0.1.0', 0
+            engine = Path(release.source) / 'BozoEngine'
+
+            def export(_command, source, _cwd):
+                pin = Path(source) / 'cmake/bozo_engine.json'
+                pin.parent.mkdir(parents=True)
+                pin.write_text('{"version": "0.7.123"}', encoding='utf-8')
+
+            def fetch(_command):
+                (engine / 'compiled/linux-x64').mkdir(parents=True)
+                (engine / 'compiled/linux-x64/app.cpp.o').write_bytes(b'\x7fELF')
+                (engine / 'CMakeLists.txt').write_text('project(BozoEngine)\n', encoding='utf-8')
+
+            with patch.object(make_release, 'extract_tar_stream', export), \
+                    patch.object(make_release, 'run', fetch), \
+                    patch.object(make_release, 'find_git', return_value='git'), \
+                    patch.object(make_release.shutil, 'which', return_value='cmake'), redirect_stdout(io.StringIO()):
+                release.step_export()
+            self.assertTrue((engine / 'CMakeLists.txt').is_file())
+            self.assertFalse((engine / 'compiled').exists())
+            listed = (Path(release.source) / 'release_files.txt').read_text(encoding='utf-8')
+            self.assertNotIn('compiled', listed)
+
     def test_release_zip_has_one_folder_and_the_files_a_release_needs(self):
         with tempfile.TemporaryDirectory() as folder:
             good = Path(folder) / 'good.zip'
