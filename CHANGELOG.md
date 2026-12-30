@@ -69,9 +69,12 @@ Two to four virtual players completed the opening quest together.
 - Sound effects: the reverb's echo and delay settings are kept for the echo and delay modes only, as the console's
   library does (BozoEngine 0.7.63).
 - The sound recovers from a long frame over the next few instead of in one jump (BozoEngine 0.7.102).
+- A burst of sound, such as the one at start-up, no longer leaves the output close to running dry for the next
+  seconds, where a slightly late frame could be heard as a gap (BozoEngine 0.7.123).
 
 ### Changed
-- The build now uses BozoEngine 0.7.111.
+- The build now uses BozoEngine 0.7.123. The settings window (F2) can be moved and resized, and save states can be
+  deleted from it.
 
 ### Known issues
 - Occasional frame hitches and audio underruns were recorded, especially under CPU load.

@@ -9,8 +9,9 @@ licences and the corresponding sources of what the kit redistributes.
 What it does, from <commit> (default HEAD; only committed files count, the working tree is never read):
   export     git archive of the commit -> source\\ (no .git, no build/, nothing generated), and the BozoEngine
              release its cmake/bozo_engine.json pins -> source\\BozoEngine (cmake/bozo_engine_fetch.cmake: the
-             release's archive, SHA-256 checked); source\\release.ini stamps the version, the commit and the
-             engine's. The tree is audited: no ELF, IRX, disc image, pack, generated code or disc file name may be in it.
+             release's archive, SHA-256 checked, without its compiled\\: the release ships sources);
+             source\\release.ini stamps the version, the commit and the engine's. The tree is audited: no ELF, IRX,
+             disc image, pack, generated code or disc file name may be in it.
   kit        the build kit (--kit <dir>: an existing one, hard-linked into the release; else assembled by
              scripts/make_build_kit.py, which needs MSYS2 and the network): CoN's kit (SDL3 and ImGui sources, no
              prebuilt recompilers, FFmpeg with what the movies need). The pins of FFmpeg, Python, the library archives and the MSYS2
@@ -416,6 +417,7 @@ class Release:
         os.makedirs(self.downloads, exist_ok=True)
         run([cmake, '-DBOZO_ENGINE_DOWNLOADS=' + self.downloads, '-P',
              os.path.join(self.source, 'cmake', 'bozo_engine_fetch.cmake')])
+        rmtree(os.path.join(self.source, ENGINE_DIR, 'compiled'))
         # The list of the source's files: con_build removes the ones a newer release unzipped over this one no longer
         # has (CMake globs runtime/*.cpp: a deleted file left behind would still be compiled).
         files = sorted(os.path.relpath(os.path.join(d, n), self.source).replace('\\', '/')
@@ -437,7 +439,7 @@ class Release:
     # -- the kit
 
     def kit_tool(self):
-        return [sys.executable, '-I', os.path.join(self.source, 'scripts', 'make_build_kit.py')]
+        return [sys.executable, '-I', '-B', os.path.join(self.source, 'scripts', 'make_build_kit.py')]
 
     def step_kit(self):
         rmtree(self.kit)
