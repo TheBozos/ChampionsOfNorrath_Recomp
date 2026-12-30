@@ -59,6 +59,7 @@ Standard library only (Python 3.8+): runs on a bundled Windows embeddable Python
 """
 import argparse
 import collections
+import ctypes
 import glob
 import hashlib
 import json
@@ -883,6 +884,31 @@ class Build:
         return 0
 
 
+def available_memory():
+    """The bytes of memory programs can still take without swapping; None when the system does not say."""
+    if os.name == 'nt':
+        class Status(ctypes.Structure):
+            _fields_ = [('length', ctypes.c_uint32), ('load', ctypes.c_uint32)] + \
+                       [(name, ctypes.c_uint64) for name in ('total', 'available', 'total_page', 'available_page',
+                                                             'total_virtual', 'available_virtual', 'extended')]
+        status = Status(length=ctypes.sizeof(Status))
+        return status.available if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)) else None
+    try:
+        with open('/proc/meminfo', encoding='ascii') as f:
+            found = re.search(r'^MemAvailable:\s+(\d+) kB', f.read(), re.M)
+    except OSError:
+        return None
+    return int(found.group(1)) * 1024 if found else None
+
+
+def default_jobs():
+    """One compile job per processor thread, as far as the memory goes: a file of the generated code takes about 0.85 GB
+    to compile, and sixteen at once had the compiler killed on a system with 10 GB."""
+    threads = os.cpu_count() or 4
+    memory = available_memory()
+    return threads if memory is None else max(1, min(threads, memory >> 30))
+
+
 def find_kit(args):
     """The build kit: --kit, else <ChampionsOfNorrath_Recomp>/kit or <ChampionsOfNorrath_Recomp's parent>/kit when it has kit_manifest.json."""
     if args.no_kit:
@@ -1020,7 +1046,8 @@ def main():
     ap.add_argument('--build-type', default='Release', choices=['Release', 'RelWithDebInfo', 'Debug'])
     ap.add_argument('--debug-info', choices=['yes', 'no'], help='debug information in the game (default: no with '
                     'the build kit, a player build; yes without it)')
-    ap.add_argument('--jobs', type=int, default=os.cpu_count() or 4)
+    ap.add_argument('--jobs', type=int, default=default_jobs(), help='compile jobs at once (default: one per processor '
+                    'thread, at most one per GiB of available memory)')
     ap.add_argument('--redo', choices=STEPS, help='run this step and the ones after it again')
     ap.add_argument('--stop-after', choices=STEPS, help='stop once this step is done')
     ap.add_argument('--progress-lines', action='store_true', help='also print "progress <0 to 1> <text>" lines, for '

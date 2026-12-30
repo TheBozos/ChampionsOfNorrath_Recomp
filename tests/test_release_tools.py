@@ -403,6 +403,17 @@ class BuildTests(unittest.TestCase):
             (Path(build.disc_dir) / 'SLUS_205.65').write_bytes(b'')
             self.assertEqual(build.boot(), 'SLUS_205.65')
 
+    def test_the_compile_jobs_fit_the_threads_and_the_memory(self):
+        gib = 1 << 30
+        for threads, memory, jobs in ((16, 40 * gib, 16), (16, 10 * gib, 10), (4, 10 * gib, 4), (16, gib // 2, 1),
+                                      (8, None, 8), (None, 40 * gib, 4)):
+            with patch.object(con_build.os, 'cpu_count', return_value=threads), \
+                    patch.object(con_build, 'available_memory', return_value=memory):
+                self.assertEqual(con_build.default_jobs(), jobs, (threads, memory))
+
+    def test_the_system_says_how_much_memory_is_available(self):
+        self.assertGreater(con_build.available_memory(), 64 << 20)
+
     @unittest.skipUnless((ENGINE / 'tools/native_pack/ps2_disc.py').is_file(), 'no BozoEngine checkout')
     def test_check_refuses_a_file_that_is_not_a_disc(self):
         with tempfile.TemporaryDirectory() as folder:

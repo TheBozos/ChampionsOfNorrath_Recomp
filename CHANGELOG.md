@@ -58,6 +58,8 @@ Two to four virtual players completed the opening quest together.
   avoiding a reserved device name in the build directory.
 - The launcher's self-test asks the game to close once. Repeated close requests could interrupt a clean
   shutdown and report exit code 143 on Linux.
+- Building the game no longer runs out of memory on a PC with many processor threads: it starts at most one compile
+  job per GiB of available memory.
 - Stopping a rebuild during the launcher self-test now fails the test. Previously it could run the
   older executable and report success.
 - Timer events could interrupt game functions called by the automap, cheats and widescreen view and crash the game.
