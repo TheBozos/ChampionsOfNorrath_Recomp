@@ -3,6 +3,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -464,6 +465,14 @@ class ReleaseTests(unittest.TestCase):
             self.assertFalse((engine / 'compiled').exists())
             listed = (Path(release.source) / 'release_files.txt').read_text(encoding='utf-8')
             self.assertNotIn('compiled', listed)
+
+    def test_the_kit_tool_leaves_no_bytecode_in_the_exported_source(self):
+        with tempfile.TemporaryDirectory() as folder:
+            release = object.__new__(make_release.Release)
+            release.source = folder
+            shutil.copytree(ROOT / 'scripts', Path(folder) / 'scripts', ignore=shutil.ignore_patterns('__pycache__'))
+            subprocess.run(release.kit_tool() + ['--help'], stdout=subprocess.DEVNULL, check=True, timeout=30)
+            self.assertEqual(list(Path(folder).rglob('__pycache__')), [])
 
     def test_release_zip_has_one_folder_and_the_files_a_release_needs(self):
         with tempfile.TemporaryDirectory() as folder:
