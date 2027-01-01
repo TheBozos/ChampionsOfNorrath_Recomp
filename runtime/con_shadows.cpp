@@ -12,6 +12,8 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <optional>
+#include <utility>
 #include <vector>
 
 namespace con::shadows
@@ -91,6 +93,7 @@ namespace con::shadows
         };
 
         std::vector<Shadow> g_shadows;
+        std::optional<float> g_centre;
         uint64_t g_version = 0;
 
         std::shared_ptr<bozo::render::Texture> surface(size_t index)
@@ -151,13 +154,15 @@ namespace con::shadows
         }
     }
 
+    void sampleCentre(float height) { g_centre = height; }
+
     void draw(const uint8_t *rdram, const R5900Context *ctx)
     {
         const uint32_t sp = getRegU32(ctx, 29), gp = getRegU32(ctx, 28);
         const uint32_t header = guest<uint32_t>(rdram, sp + 0x210), state = guest<uint32_t>(rdram, sp + 0x218);
         const uint32_t matrix = getRegU32(ctx, 23);
         const int32_t threshold = int32_t(guest<uint32_t>(rdram, sp + 0x220));
-        const float ground = ctx->f[22];
+        const auto centre = std::exchange(g_centre, std::nullopt);
         const float scale = guest<float>(rdram, gp + uint32_t(kShadowScale)), brightness = guest<float>(rdram, gp + uint32_t(kShadowBrightness));
         const Blob *source = blob(rdram, gp);
         if (!source || scale <= 0.0f)
@@ -167,6 +172,7 @@ namespace con::shadows
             m[i] = guest<float>(rdram, matrix + i * 4);
         const std::array<float, 3> position{guest<float>(rdram, matrix + 0x24), guest<float>(rdram, matrix + 0x28),
                                             guest<float>(rdram, matrix + 0x2c)};
+        const float ground = std::max(ctx->f[22], std::min(centre.value_or(ctx->f[22]), position[2]));
         float vp[16];
         std::memcpy(vp, rdram + kViewProjection, sizeof(vp));
         const std::array<float, 3> axis{guest<float>(rdram, kView + 8), guest<float>(rdram, kView + 0x14), guest<float>(rdram, kView + 0x20)};
@@ -231,5 +237,9 @@ namespace con::shadows
 
     size_t pending() { return g_shadows.size(); }
 
-    void clear() { g_shadows.clear(); }
+    void clear()
+    {
+        g_centre.reset();
+        g_shadows.clear();
+    }
 }
