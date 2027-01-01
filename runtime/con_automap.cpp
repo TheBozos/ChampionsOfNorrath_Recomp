@@ -1,4 +1,5 @@
 // The automap (map::draw) drawn natively into the 2D overlay: the explored tile grid, rotated about the player.
+#include "con_automap.h"
 #include "con_overlay.h"
 #include "con_textures.h"
 
@@ -29,7 +30,7 @@ namespace con::automap
         constexpr uint32_t kIcons = 0x006023c8u, kIconSize = 0x1c, kQuestShown = 0x001d39c0u, kQuestOpen = 0x001d3e88u;
         constexpr float kMarkerZoom = 0.125f, kShadowOffset = 2.0f, kIconScale = 0.75f;
         constexpr std::array<std::array<float, 2>, 3> kMarker = {{{0.0f, -1.0f}, {-0.75f, 1.0f}, {0.75f, 1.0f}}};
-        constexpr float kCellPixels = 7.5f, kTilePitch = 10.0f, kTau = 6.28318530717958647692f;
+        constexpr float kCellPixels = 7.5f, kTilePitch = 10.0f, kInset = 0.5f, kTau = 6.28318530717958647692f;
 
         template <typename T>
         T guest(const uint8_t *rdram, uint32_t address)
@@ -39,8 +40,7 @@ namespace con::automap
             return value;
         }
 
-        // The strip vertex (TL, BL, TR, BR) given the UV corners (u, v), (u, v + w), (u + w, v), (u + w, v + w), by the low three
-        // bits of a cell's second byte: horizontal flip, vertical flip, then transpose.
+        // The strip vertex (TL, BL, TR, BR) for each UV corner after horizontal flip, vertical flip and transpose.
         std::array<std::array<int, 4>, 8> orientations()
         {
             std::array<std::array<int, 4>, 8> table{};
@@ -139,7 +139,9 @@ namespace con::automap
                 return std::array<float, 2>{320.0f + x + c * di + s * dj, 224.0f + y + s * di - c * dj};
             };
             const auto corner = [&](int32_t i, int32_t j) { return screen(float(i), float(j)); };
-            const auto cell = [&](int32_t i, int32_t j) { return kGrid + (uint32_t(j) * kGridColumns + uint32_t(i)) * 2u; };
+            const auto cell = [&](int32_t i, int32_t j) {
+                return guest<Cell>(rdram, kGrid + (uint32_t(j) * kGridColumns + uint32_t(i)) * 2u);
+            };
             const auto toMap = [&](uint32_t point) {
                 const float scale = 0.25f * gpFloat(kMapScale);
                 return std::array<float, 2>{guest<float>(rdram, gp + uint32_t(kMapOrigin)) + guest<float>(rdram, point) * scale,
@@ -191,7 +193,7 @@ namespace con::automap
                 const auto texture = lump ? lumpTexture(rdram, lump) : nullptr;
                 const auto at = toMap(record);
                 const int32_t cx = std::clamp(int32_t(at[0]), 0, 0xd7), cy = std::clamp(int32_t(at[1]), 0, 0xd7);
-                const uint32_t revealed = guest<uint8_t>(rdram, cell(cx, cy) + 1) & 0xf0u;
+                const uint32_t revealed = cell(cx, cy).alpha();
                 const uint32_t rgba = std::min(revealed, 0x80u) << 24 | 0x808080u;
                 const auto centre = screen(at[0], at[1]);
                 const bool rotated = guest<uint32_t>(rdram, record + 0xc) != 0;
@@ -215,18 +217,18 @@ namespace con::automap
             const auto texture = lumpTexture(rdram, tiles);
             if (!texture)
                 return;
-            const auto alpha = [&](int32_t i, int32_t j) { return uint32_t(guest<uint8_t>(rdram, cell(i, j) + 1)); };
             static const auto kOrientations = orientations();
-            const float span = gpFloat(kTileSpan), texelU = 1.0f / float(texture->width), texelV = 1.0f / float(texture->height);
+            const float span = gpFloat(kTileSpan) - 2 * kInset;
+            const float texelU = 1.0f / float(texture->width), texelV = 1.0f / float(texture->height);
             std::vector<bozo::render::Vertex> triangles;
             for (int32_t j = y0 + 1; j < y1; ++j)
                 for (int32_t i = x0 + 1; i < x1; ++i) {
-                    const uint8_t tile = guest<uint8_t>(rdram, cell(i, j)), flags = guest<uint8_t>(rdram, cell(i, j) + 1);
-                    const float u = float(tile & 31u) * kTilePitch, v = float(tile >> 5) * kTilePitch;
+                    const Cell tile = cell(i, j);
+                    const float u = float(tile.column()) * kTilePitch + kInset, v = float(tile.row()) * kTilePitch + kInset;
                     const std::array<std::array<float, 2>, 4> uv = {{{u, v}, {u, v + span}, {u + span, v}, {u + span, v + span}}};
-                    const auto &slot = kOrientations[flags & 7u];
+                    const auto &slot = kOrientations[tile.orientation()];
                     const std::array<std::array<float, 2>, 4> at = {corner(i, j), corner(i, j + 1), corner(i + 1, j), corner(i + 1, j + 1)};
-                    const std::array<uint32_t, 4> a = {alpha(i - 1, j - 1), alpha(i - 1, j), alpha(i, j - 1), flags};
+                    const std::array<uint32_t, 4> a = {cell(i - 1, j - 1).alpha(), cell(i - 1, j).alpha(), cell(i, j - 1).alpha(), tile.alpha()};
                     std::array<bozo::render::Vertex, 4> strip;
                     for (size_t n = 0; n < 4; ++n) {
                         auto &vertex = strip[n];
