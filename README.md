@@ -10,7 +10,13 @@ Not an emulator: the game's own MIPS R5900 code, rebuilt as a native program, dr
 ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows-1b8cff)
 ![Compiler](https://img.shields.io/badge/compiler-Clang-1b8cff)
 ![Based on](https://img.shields.io/badge/based%20on-BozoEngine-17a35b)
-![Status](https://img.shields.io/badge/status-bring--up-c0392b)
+![Status](https://img.shields.io/badge/status-in%20testing-e8a33c)
+
+<img src="docs/screenshots/kelethin.jpg" width="49%" alt="Lanterns along the wooden bridges in Kelethin"> <img src="docs/screenshots/lava_fields.jpg" width="49%" alt="Crossing the Blackdelve Lava Fields">
+<img src="docs/screenshots/temple.jpg" width="49%" alt="Lit pillars and stone steps inside Mormaz's Temple"> <img src="docs/screenshots/gol.jpg" width="49%" alt="The player approaches Gol Nazyn by torchlight">
+<img src="docs/screenshots/innoruuk.jpg" width="49%" alt="The remaining seals counter in Innoruuk's Lair"> <img src="docs/screenshots/inventory.jpg" width="49%" alt="Armor and equipment in the inventory screen">
+
+<sub>The first five screenshots show one area per act in the Linux window build at 16:9.</sub>
 
 </div>
 
@@ -23,6 +29,8 @@ Not an emulator: the game's own MIPS R5900 code, rebuilt as a native program, dr
 > | `SLUS_205.65` | `89fc400cf533d3eacca4264c8c315ad30d9fd735` |
 
 ## Status
+
+There is no public release yet. You can [build the game from your disc](#build-and-run) on Linux.
 
 **A solo character has defeated Innoruuk and reached the ending with cheats disabled.** The run used
 scripted controller input, a level 2 memory card from the opening quest and temporary checkpoints for
@@ -47,7 +55,7 @@ Everything runs native, with no emulated GS, VU or IOP hardware and nothing read
 |---|---|
 | Disc extraction, both layers | ✅ |
 | EE code recompiled | ✅ |
-| Start-up, memory card, multitap, the front-end, into a hub level | ✅ |
+| Startup, memory cards and multitap | ✅ The game displays the legal screen from the disc executable while loading. Up to four local players can reach Kelethin together. |
 | VU0 programs as native C++ | ✅ All 1,536 sampled bone matrices matched PCSX2 in both floating-point and fixed-point form. |
 | The disc's sound modules as native code over native libsd | 🔧 The mixer starts around 18 seconds into the Kelethin route. A 222-second stereo capture measured -20 to -30 dBFS without clipping. The libsd mode and parameter calls (32 and 33) matched PCSX2 for modes 3, 7 and 8. BozoEngine 0.7.63 corrects which reverb modes retain delay and feedback for export 23. Listening checks remain open. |
 | A window held to real time | 🔧 runs at 60 frames a second, into the hub level Kelethin |
@@ -64,9 +72,8 @@ Everything runs native, with no emulated GS, VU or IOP hardware and nothing read
 
 ## Goal
 
-A fully playable *Champions of Norrath* as a native executable, single player and local co-op (multitap), from the
-opening movie to the end of the campaign, at the original frame rate. Accuracy first; once it is solid, widescreen and
-higher internal resolution. Online play is out of scope.
+The goal is to play the full campaign solo or in local co-op at the original frame rate. The window build
+supports widescreen. Online play is out of scope.
 
 ## How it works
 
@@ -92,15 +99,36 @@ builds on a BozoEngine checkout instead. Fixes made for this port that are not s
 
 - Linux (developed on Arch) or 64-bit Windows 10 version 1903 or later. The launcher and game need OpenGL 3.3.
 - CMake 3.21+, Ninja, Clang or GCC with C++20, Python 3
+- For the Linux window build, install GCC, pkg-config and development files for OpenGL, X11 or Wayland, and PipeWire, PulseAudio or ALSA.
 - FFmpeg development libraries for BozoEngine's movie decoder (`BOZO_FFMPEG_ROOT` names a folder of them)
 - Your own copy of `SLUS-20565` as a disc image
 
 ## Build and run
 
+On Linux, build the window version and start the game with these commands.
+
 ```bash
 git clone https://github.com/TheBozos/ChampionsOfNorrath_Recomp.git
 cd ChampionsOfNorrath_Recomp
-scripts/extract_iso.sh "/path/to/Champions of Norrath (USA).iso"   # disc files, both layers -> game/
+python3 scripts/con_build.py --disc "/path/to/Champions of Norrath (USA).iso" --out build/release --no-kit
+build/release/game/play_con.sh
+```
+
+[The build script](scripts/con_build.py) checks the disc, extracts the executable and sound modules, and builds
+the game in `build/release/game/`. It uses up to one compile job per processor thread and limits that to one
+per GiB of available memory when the system reports it. Pass `--jobs 2` to run two at a time.
+
+The [CoN Launcher](launcher/) runs the same script, shows build progress and lets you change settings.
+The [release checklist](docs/RELEASE_CHECKLIST.md) tracks the remaining tests.
+
+### Headless build
+
+For the [scripted gameplay checks](#gameplay-checks), run these commands from the repository root.
+Fetch BozoEngine first because the extraction script uses its disc reader.
+
+```bash
+cmake -P cmake/bozo_engine_fetch.cmake
+scripts/extract_iso.sh "/path/to/Champions of Norrath (USA).iso"
 cmake -S . -B build/bozo -G Ninja -DCON_ELF="$PWD/game/SLUS_205.65" -DBOZO_BUILD_TOOLS=OFF
 cmake --build build/bozo --target con-headless
 build/bozo/con-headless --elf game/SLUS_205.65 --iso game/disc.iso --frames 3000 --print
@@ -110,19 +138,6 @@ For the window, configure with `-DCON_WINDOW=ON` and build `norrath` on Windows 
 
 The run prints what the game logs and why it stopped. Without input it stays in the start-up screens; `--pad-script`
 takes a frame-keyed script (`frame:BUTTON/frames`, with upper-case button names, such as `300:START/8`).
-
-`scripts/con_build.py` does all of it in one go from the disc image: it checks the disc, copies the IOP modules,
-generates and compiles the code and stages the game (`con`, `norrath.exe` on Windows) with the ELF and `disc.iso`
-in a game folder:
-
-```bash
-python3 scripts/con_build.py --disc "/path/to/Champions of Norrath (USA).iso" --out build/release --no-kit
-```
-
-The CoN Launcher (`launcher/`, SDL3 and Dear ImGui) drives that script from a window: it checks the disc, shows the
-build's progress, starts the game and edits its settings. It is meant for the release packages that
-`scripts/make_build_kit.py` and `scripts/make_release.py` put together; no release has been published yet
-(`docs/RELEASE_CHECKLIST.md`, `CHANGELOG.md`).
 
 ## Save states
 
