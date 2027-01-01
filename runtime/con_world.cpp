@@ -544,7 +544,7 @@ namespace con::world
             const auto lights = con::lights::within(con::lights::forChunk(rdram, getRegU32(ctx, 28), record), slot->low, slot->high);
             if (slot->lit.empty() || !(lights == slot->litBy)) {
                 static std::vector<uint32_t> colours;
-                con::lights::shade(lights, slot->local, slot->stored, colours);
+                con::lights::shade(lights, slot->local, slot->stored, slot->material.alphaTest, colours);
                 slot->litBy = lights;
                 if (slot->lit.empty())
                     slot->lit = slot->vertices;

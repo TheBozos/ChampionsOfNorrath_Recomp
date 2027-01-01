@@ -45,5 +45,5 @@ namespace con::lights
     ChunkLights within(const ChunkLights &lights, const Vec3 &low, const Vec3 &high);
     // The chunk program's colours for chunk-space positions and their stored normals (length 127).
     void shade(const ChunkLights &lights, const std::vector<Vec3> &positions, const std::vector<Vec3> &normals,
-               std::vector<uint32_t> &out);
+               bool alphaTest, std::vector<uint32_t> &out);
 }

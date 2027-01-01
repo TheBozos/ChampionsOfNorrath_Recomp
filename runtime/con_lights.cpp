@@ -248,7 +248,7 @@ namespace con::lights
     }
 
     void shade(const ChunkLights &lights, const std::vector<Vec3> &positions, const std::vector<Vec3> &normals,
-               std::vector<uint32_t> &out)
+               bool alphaTest, std::vector<uint32_t> &out)
     {
         std::array<size_t, 4> used{};
         size_t count = 0;
@@ -256,8 +256,9 @@ namespace con::lights
             if (lights.falloff[i] != 0.0f || lights.reach[i] > 0.0f)
                 used[count++] = i;
         const auto colour = [&](const std::array<float, 4> &amount, bool lit) {
-            uint32_t rgba = 0;
-            for (uint32_t k = 0; k < 4; ++k) {
+            // The inverted cutout mask already encodes coverage. Fire lights carry a negative fourth channel.
+            uint32_t rgba = alphaTest ? 0x80000000u : 0u;
+            for (uint32_t k = 0; k < (alphaTest ? 3u : 4u); ++k) {
                 float v = k < 3 ? lights.base : 128.0f;
                 for (size_t n = 0; n < count; ++n)
                     v += amount[used[n]] * lights.colour[used[n]][k];
