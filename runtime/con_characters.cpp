@@ -248,6 +248,7 @@ namespace con::characters
             bozo::render::Material material;
             std::array<float, 16> matrix{};
             int32_t layer = 1;
+            bool background = false;
         };
 
         std::unordered_map<uint64_t, std::unique_ptr<Model>> g_models;
@@ -541,6 +542,7 @@ namespace con::characters
         }
         for (Draw *draw : {&e, &d, &halo}) {
             draw->layer = style.layer;
+            draw->background = style.layer == 0 && (style.options & kNoDepthWrite);
             if (style.options & kNoDepthWrite)
                 draw->material.depthWrite = false;
             if (style.options & kNoDepthTest)
@@ -562,7 +564,7 @@ namespace con::characters
         auto &renderer = bozo::render::Renderer::instance();
         constexpr int32_t kInventoryLayer = 4;
         for (const Draw &d : g_draws) {
-            if ((d.layer == 0) != background)
+            if (d.background != background)
                 continue;
             if (d.layer == kInventoryLayer)
                 con::overlay::submitBelow(d.layer);

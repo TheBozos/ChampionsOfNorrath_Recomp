@@ -51,7 +51,7 @@ namespace con::world
         {
             std::vector<bozo::render::Vertex> vertices;
             std::shared_ptr<const bozo::render::Texture> texture;
-            bozo::render::Material material;
+            bozo::render::Material material{.depthClamp = true};
             std::array<int32_t, 3> translation{};
             bool late = false;
             std::vector<std::array<float, 3>> normals;
@@ -695,7 +695,7 @@ namespace con::world
                 if (queued.mesh->late == late && !queued.mesh->vertices.empty()) {
                     const auto &vertices = queued.lit ? *queued.lit : queued.shaded.empty() ? queued.mesh->vertices : queued.shaded;
                     if (!queued.environment.empty() && g_environment) {
-                        bozo::render::Material environment;
+                        bozo::render::Material environment{.depthClamp = true};
                         environment.tex0 = g_environment->key;
                         environment.blend = bozo::render::Material::Blend::Opaque;
                         renderer.draw(environment, queued.matrix.data(), queued.environment.data(), uint32_t(queued.environment.size()),
