@@ -1,5 +1,6 @@
 #pragma once
 
+#include "con_region.h"
 #include "bozo/port.h"
 #include "bozo/render/renderer.h"
 
@@ -9,10 +10,10 @@
 
 namespace con::overlay
 {
-    // Screen pixels of the 640x448 2D screen, as the game's 2D calls give them.
+    // Screen pixels of the 2D screen, as the game's 2D calls give them.
     struct Clip
     {
-        float x0 = 0.0f, y0 = 0.0f, x1 = 640.0f, y1 = 448.0f;
+        float x0 = 0.0f, y0 = 0.0f, x1 = region::width, y1 = region::height;
     };
 
     void install(bozo::port::Registry &runtime);

@@ -1,8 +1,12 @@
 // Floor decals (blood, scorch marks, footprints): the records floorAdd keeps per 256-unit cell, drawn natively after the
 // game's floorDraw has grown and faded them.
+#include "con_region.h"
 #include "con_decals.h"
 
 #include "con_functions.h"
+#ifdef CON_EUROPE
+#include "con_calls.h"
+#endif
 #include "con_textures.h"
 
 #include "bozo/context.h"
@@ -20,9 +24,9 @@ namespace con::decals
     namespace
     {
         constexpr uint32_t kRamMask = 0x1ffffffu;
-        constexpr uint32_t kFloorDraw = 0x001922b8u, kCells = 0x007ac1f0u, kSpriteMap = 0x007940a0u;
-        constexpr uint32_t kViewProjection = 0x0037ef30u;
-        constexpr int32_t kRunning = -0x3510, kTotal = -0x3518;
+        constexpr uint32_t kFloorDraw = con::region::address(0x001922b8u), kCells = con::region::address(0x007ac1f0u), kSpriteMap = con::region::address(0x007940a0u);
+        constexpr uint32_t kViewProjection = con::region::address(0x0037ef30u);
+        constexpr int32_t kRunning = con::region::offset(-0x3510), kTotal = con::region::offset(-0x3518);
         constexpr uint32_t kGrid = 30, kPerCell = 31, kRecord = 0x18, kCount = 0x2f8, kFirstRectangle = 0x3d3;
         constexpr float kGuard = 1000.0f;
 

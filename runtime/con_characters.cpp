@@ -1,5 +1,6 @@
 // Characters and other posed models drawn natively: each model's meshes decoded once into rest positions with their joint
 // weights, skinned on the CPU every draw by the pose the game built, drawn with the model-to-screen matrix it built.
+#include "con_region.h"
 #include "con_characters.h"
 
 #include "con_lights.h"
@@ -25,7 +26,7 @@ namespace con::characters
         constexpr uint32_t kRamMask = 0x1ffffffu, kMaxJoints = 64, kEnvironmentProgram = 0x44;
         // matMakeCharViewMatrix scales the depth row by 16 x 2^46 over matMakeViewMatrix's.
         constexpr float kCharacterDepth = 1.0f / 1125899906842624.0f;
-        constexpr int32_t kModelOptions = -0x3964, kHaloDef = -0x396c, kHaloLayers = -0x3968;
+        constexpr int32_t kModelOptions = con::region::offset(-0x3964), kHaloDef = con::region::offset(-0x396c), kHaloLayers = con::region::offset(-0x3968);
         constexpr uint16_t kShellModel = 0x20;
         constexpr uint32_t kNoDepthWrite = 0x1, kNoColourWrite = 0x8, kNoDepthTest = 0x20;
 

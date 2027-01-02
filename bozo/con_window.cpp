@@ -1,7 +1,7 @@
 // con: Champions of Norrath on BozoEngine in a window, on the host's clock. The game's data is the staged folder's
-// SLUS_205.65 and disc.iso unless --elf and --iso say otherwise.
+// regional boot file and disc.iso unless --elf and --iso say otherwise.
 //
-//   con [--iso image] [--elf SLUS_205.65] [--card-dir dir] [--width w --height h] [--fullscreen] [--no-vsync]
+//   con [--iso image] [--elf path] [--card-dir dir] [--width w --height h] [--fullscreen] [--no-vsync]
 //       [--render-scale s] [--capture-dir dir] [--capture-frames n,n,...] [--quit-after n] [--pad-script [n=]file]...
 //       [--print] [--no-sound] [--audio-latency ms] [--audio-stats] [--wav file]
 #include "con_audio.h"
@@ -40,14 +40,13 @@ int main(int argc, char **argv)
     identity.title = "Champions of Norrath";
     identity.folder = "CoN_Recomp";
     identity.xdgFolder = "con_recomp";
-    identity.bootElf = "SLUS_205.65";
+    identity.bootElf = con::region::boot;
     identity.dataFolder = "game";
     bozo::app::setIdentity(identity);
     bozo::app::startLogging();
     bozo::app::installCrashHandler();
 
     bozo::host::FreeOptions opt;
-    opt.elf = BOZO_RUN_DEFAULT_ELF;
     opt.realTime = true;
     opt.quiet = true;
     opt.gameTag = con::kGameTag;
@@ -133,6 +132,14 @@ int main(int argc, char **argv)
     }
     window.videoSettings = true;
     std::error_code ec;
+    if (opt.elf.empty() && !opt.iso.empty())
+    {
+        const auto sibling = std::filesystem::path(opt.iso).parent_path() / con::region::boot;
+        if (std::filesystem::is_regular_file(sibling, ec))
+            opt.elf = sibling.string();
+    }
+    if (opt.elf.empty())
+        opt.elf = BOZO_RUN_DEFAULT_ELF;
     if (opt.elf.empty() || !std::filesystem::is_regular_file(opt.elf, ec))
     {
         std::string searched;

@@ -1,4 +1,5 @@
 // The game's 2D drawn natively: what _textureDrawColor builds as GS packets goes to the renderer's overlay.
+#include "con_region.h"
 #include "con_overlay.h"
 
 #include "con_textures.h"
@@ -18,19 +19,19 @@ namespace con::overlay
 {
     namespace
     {
-        constexpr uint32_t kTextureDrawColor = 0x0016e658u, kTextureDrawColorSpecialHalo = 0x0016e050u;
-        constexpr uint32_t kFontPrint = 0x00173958u, kFontScissor = 0x00172e88u;
-        constexpr uint32_t kTextureDrawSuperColor = 0x0016e860u, kTextureDrawFloat = 0x0016d978u;
-        constexpr uint32_t kRectangleDraw = 0x0016ec08u;
-        constexpr uint32_t kFontEnd = 0x00172f88u;
-        constexpr int32_t kFontsSkipped = -0x1324;
-        constexpr int32_t kScreenRed = -0x35c4, kScreenGreen = -0x35c0, kScreenBlue = -0x35bc;
-        constexpr int32_t kFontLayer = -0x1048, kScissorScroll = -0x35e0, kDisplayBlank = -0x35e4;
-        constexpr int32_t kCurrentFont = -0x1064, kFontColour = -0x1068, kFontAlpha = -0x38d8;
+        constexpr uint32_t kTextureDrawColor = con::region::address(0x0016e658u), kTextureDrawColorSpecialHalo = con::region::address(0x0016e050u);
+        constexpr uint32_t kFontPrint = con::region::address(0x00173958u), kFontScissor = con::region::address(0x00172e88u);
+        constexpr uint32_t kTextureDrawSuperColor = con::region::address(0x0016e860u), kTextureDrawFloat = con::region::address(0x0016d978u);
+        constexpr uint32_t kRectangleDraw = con::region::address(0x0016ec08u);
+        constexpr uint32_t kFontEnd = con::region::address(0x00172f88u);
+        constexpr int32_t kFontsSkipped = con::region::offset(-0x1324);
+        constexpr int32_t kScreenRed = con::region::offset(-0x35c4), kScreenGreen = con::region::offset(-0x35c0), kScreenBlue = con::region::offset(-0x35bc);
+        constexpr int32_t kFontLayer = con::region::offset(-0x1048), kScissorScroll = con::region::offset(-0x35e0), kDisplayBlank = con::region::offset(-0x35e4);
+        constexpr int32_t kCurrentFont = con::region::offset(-0x1064), kFontColour = con::region::offset(-0x1068), kFontAlpha = con::region::offset(-0x38d8);
         constexpr int32_t kNoGlyph = 0x7ff;
         constexpr uint16_t kStoredAsFields = 0x0040;
-        constexpr int32_t kFieldMode = -0x3544, kFullHeightMode = -0x357c;
-        constexpr float kOriginX = 2048.0f - 320.0f, kOriginY = 2048.0f - 224.0f;
+        constexpr int32_t kFieldMode = con::region::offset(-0x3544), kFullHeightMode = con::region::offset(-0x357c);
+        constexpr float kOriginX = 2048.0f - (region::width / 2.0f), kOriginY = 2048.0f - (region::height / 2.0f);
         constexpr size_t kMaxCached = 4096;
 
         std::unordered_map<uint64_t, std::shared_ptr<const bozo::render::Texture>> g_textures;
@@ -142,8 +143,8 @@ namespace con::overlay
                 Clip clip;
                 clip.x0 = float(std::max(int32_t(getRegU32(ctx, 9)), 0));
                 clip.y0 = float(std::max(int32_t(getRegU32(ctx, 10)) - scroll, 0));
-                clip.x1 = float(std::min(int32_t(getRegU32(ctx, 11)), 640)) + 1.0f;
-                clip.y1 = float(std::min(int32_t(guest<uint32_t>(rdram, stack)) - scroll, 447)) + 1.0f;
+                clip.x1 = float(std::min(int32_t(getRegU32(ctx, 11)), region::width)) + 1.0f;
+                clip.y1 = float(std::min(int32_t(guest<uint32_t>(rdram, stack)) - scroll, region::height - 1)) + 1.0f;
                 const bool flipU = guest<int8_t>(rdram, stack + 8) != 0, flipV = guest<int8_t>(rdram, stack + 0x10) != 0;
                 const float x = float(int32_t(getRegU32(ctx, 5))), y = float(int32_t(getRegU32(ctx, 6)));
                 drawQuad(g_pending, texture, int32_t(getRegU32(ctx, 7)), clip, x, y, x + float(texture->width), y + float(texture->height),
@@ -190,8 +191,8 @@ namespace con::overlay
             Clip clip;
             clip.x0 = float(std::max(int32_t(getRegU32(ctx, 10)), 0));
             clip.y0 = float(std::max(int32_t(getRegU32(ctx, 11)) - scroll, 0));
-            clip.x1 = float(std::min(int32_t(guest<uint32_t>(rdram, stack)), 639)) + 1.0f;
-            clip.y1 = float(std::min(int32_t(guest<uint32_t>(rdram, stack + 8)) - scroll, 447)) + 1.0f;
+            clip.x1 = float(std::min(int32_t(guest<uint32_t>(rdram, stack)), region::width - 1)) + 1.0f;
+            clip.y1 = float(std::min(int32_t(guest<uint32_t>(rdram, stack + 8)) - scroll, region::height - 1)) + 1.0f;
             const auto mask = haloMask(*texture, uint8_t(getRegU32(ctx, 9)));
             drawQuad(g_pending, mask, layer, clip, x, y, x + float(texture->width), y + float(texture->height),
                      0, 0, 1, 1, 0x80000000u | colour, true);
@@ -355,9 +356,9 @@ namespace con::overlay
                 vertex.rgba = colour;
                 return vertex;
             };
-            const float margin = 320.0f * (con::widescreen::extent() - 1.0f), left = -margin, right = 640.0f + margin;
-            const bozo::render::Vertex quad[6] = {corner(left, 0), corner(right, 0), corner(left, 448),
-                                                  corner(right, 0), corner(right, 448), corner(left, 448)};
+            const float margin = (region::width / 2.0f) * (con::widescreen::extent() - 1.0f), left = -margin, right = float(region::width) + margin;
+            const bozo::render::Vertex quad[6] = {corner(left, 0), corner(right, 0), corner(left, region::height),
+                                                  corner(right, 0), corner(right, region::height), corner(left, region::height)};
             bozo::render::Renderer::instance().drawOverlay(material, quad, 6u, nullptr);
         }
     }
@@ -372,7 +373,7 @@ namespace con::overlay
             auto texture = cachedTexture(rdram, address, false);
             if (!texture)
                 return;
-            drawQuad(halves, texture, 0, Clip{}, 0, y, 640, y + 224, 0, 0, 1, 1, 0x80808080u);
+            drawQuad(halves, texture, 0, Clip{0, 0, 640, 448}, 0, y, 640, y + 224, 0, 0, 1, 1, 0x80808080u);
             y += 224;
         }
 
@@ -418,10 +419,10 @@ namespace con::overlay
         fade(rdram, ctx);
         bozo::render::Screen screen;
         const float extent = con::widescreen::extent();
-        screen.originX = kOriginX - 320.0f * (extent - 1.0f);
+        screen.originX = kOriginX - (region::width / 2.0f) * (extent - 1.0f);
         screen.originY = kOriginY;
-        screen.width = 640.0f * extent;
-        screen.height = 448.0f;
+        screen.width = float(region::width) * extent;
+        screen.height = region::height;
         renderer.publishOverlay(screen);
     }
 

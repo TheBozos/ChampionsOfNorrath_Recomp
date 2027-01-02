@@ -1,4 +1,5 @@
 // The automap (map::draw) drawn natively into the 2D overlay: the explored tile grid, rotated about the player.
+#include "con_region.h"
 #include "con_automap.h"
 #include "con_overlay.h"
 #include "con_textures.h"
@@ -23,11 +24,11 @@ namespace con::automap
     namespace
     {
         constexpr uint32_t kRamMask = 0x1ffffffu;
-        constexpr uint32_t kMapDraw = 0x0015c628u, kGrid = 0x003347c0u, kGridColumns = 216;
-        constexpr int32_t kMapOrigin = -0x3b70, kMapWidth = -0x3b30, kMapHeight = -0x3b2c;
-        constexpr int32_t kExtentScale = -0x7ac0, kWorldScale = -0x7abc, kExtentFactor = -0x7ab8, kTileSpan = -0x7ab4;
-        constexpr int32_t kLayer = 5, kIconCount = -0x1138, kMapScale = -0x7ab0;
-        constexpr uint32_t kIcons = 0x006023c8u, kIconSize = 0x1c, kQuestShown = 0x001d39c0u, kQuestOpen = 0x001d3e88u;
+        constexpr uint32_t kMapDraw = con::region::address(0x0015c628u), kGrid = con::region::address(0x003347c0u), kGridColumns = 216;
+        constexpr int32_t kMapOrigin = con::region::offset(-0x3b70), kMapWidth = con::region::offset(-0x3b30), kMapHeight = con::region::offset(-0x3b2c);
+        constexpr float kExtentScale = 1.333f, kWorldScale = 0.03333333f, kExtentFactor = 0.13333333f, kTileSpan = 9.9f;
+        constexpr int32_t kLayer = 5, kIconCount = con::region::offset(-0x1138);
+        constexpr uint32_t kIcons = con::region::address(0x006023c8u), kIconSize = 0x1c, kQuestShown = con::region::address(0x001d39c0u), kQuestOpen = con::region::address(0x001d3e88u);
         constexpr float kMarkerZoom = 0.125f, kShadowOffset = 2.0f, kIconScale = 0.75f;
         constexpr std::array<std::array<float, 2>, 3> kMarker = {{{0.0f, -1.0f}, {-0.75f, 1.0f}, {0.75f, 1.0f}}};
         constexpr float kCellPixels = 7.5f, kTilePitch = 10.0f, kInset = 0.5f, kTau = 6.28318530717958647692f;
@@ -107,7 +108,6 @@ namespace con::automap
                 ~Return() { ctx->pc = pc; }
             } leave{ctx, returnTo};
             const uint32_t gp = getRegU32(ctx, 28), world = getRegU32(ctx, 4), player = getRegU32(ctx, 5);
-            const auto gpFloat = [&](int32_t offset) { return guest<float>(rdram, gp + uint32_t(offset)); };
             const float x = ctx->f[12], y = ctx->f[13], zoom = ctx->f[14], halfWidth = ctx->f[15], halfHeight = ctx->f[16];
             const float markerSize = ctx->f[17], iconSize = ctx->f[18] * kIconScale;
             const uint32_t callback = getRegU32(ctx, 6);
@@ -124,9 +124,9 @@ namespace con::automap
 
             const float angle = -float(mapAngle) * kTau / 65536.0f;
             const float k = kCellPixels * zoom, c = std::cos(angle) * k, s = std::sin(angle) * k;
-            const float mapX = guest<float>(rdram, gp + uint32_t(kMapOrigin)) + guest<float>(rdram, player) * 0.25f * gpFloat(kWorldScale);
-            const float mapY = guest<float>(rdram, gp + uint32_t(kMapOrigin) + 4) + guest<float>(rdram, player + 4) * 0.25f * gpFloat(kWorldScale);
-            const float extent = width * gpFloat(kExtentScale) / zoom * gpFloat(kExtentFactor);
+            const float mapX = guest<float>(rdram, gp + uint32_t(kMapOrigin)) + guest<float>(rdram, player) * 0.25f * kWorldScale;
+            const float mapY = guest<float>(rdram, gp + uint32_t(kMapOrigin) + 4) + guest<float>(rdram, player + 4) * 0.25f * kWorldScale;
+            const float extent = width * kExtentScale / zoom * kExtentFactor;
             const int32_t x0 = int32_t(std::floor(std::max(mapX - extent - 1.0f, 0.0f)));
             const int32_t y0 = int32_t(std::floor(std::max(mapY - extent - 1.0f, 0.0f)));
             const int32_t x1 = int32_t(std::ceil(std::min(mapX + extent, float(guest<int32_t>(rdram, gp + uint32_t(kMapWidth))))));
@@ -136,14 +136,14 @@ namespace con::automap
 
             const auto screen = [&](float i, float j) {
                 const float di = i - mapX, dj = j - mapY;
-                return std::array<float, 2>{320.0f + x + c * di + s * dj, 224.0f + y + s * di - c * dj};
+                return std::array<float, 2>{region::width / 2.0f + x + c * di + s * dj, region::height / 2.0f + y + s * di - c * dj};
             };
             const auto corner = [&](int32_t i, int32_t j) { return screen(float(i), float(j)); };
             const auto cell = [&](int32_t i, int32_t j) {
                 return guest<Cell>(rdram, kGrid + (uint32_t(j) * kGridColumns + uint32_t(i)) * 2u);
             };
             const auto toMap = [&](uint32_t point) {
-                const float scale = 0.25f * gpFloat(kMapScale);
+                const float scale = 0.25f * kWorldScale;
                 return std::array<float, 2>{guest<float>(rdram, gp + uint32_t(kMapOrigin)) + guest<float>(rdram, point) * scale,
                                             guest<float>(rdram, gp + uint32_t(kMapOrigin) + 4) + guest<float>(rdram, point + 4) * scale};
             };
@@ -218,7 +218,7 @@ namespace con::automap
             if (!texture)
                 return;
             static const auto kOrientations = orientations();
-            const float span = gpFloat(kTileSpan) - 2 * kInset;
+            const float span = kTileSpan - 2 * kInset;
             const float texelU = 1.0f / float(texture->width), texelV = 1.0f / float(texture->height);
             std::vector<bozo::render::Vertex> triangles;
             for (int32_t j = y0 + 1; j < y1; ++j)

@@ -1,3 +1,4 @@
+#include "con_region.h"
 #include "con_cheats.h"
 #include "con_decals.h"
 #include "con_particles.h"
@@ -39,12 +40,13 @@ namespace con::automap
 namespace
 {
     constexpr uint32_t kConEntry = 0x00100008u;
-    constexpr uint32_t kInitVif = 0x0018F118u;
-    constexpr uint32_t kWaterStep = 0x00187798u;
+    constexpr uint32_t kInitVif = con::region::address(0x0018F118u);
+    constexpr uint32_t kWaterStep = con::region::address(0x00187798u);
 
-    constexpr uint32_t kMcOpen = 0x002E0F78u;
-    constexpr uint32_t kLgKbMInit = 0x002E6ED0u;
-    constexpr uint32_t kLgAudEnumHint = 0x002EA150u;
+    constexpr uint32_t kInitEzNetCtl = con::region::address(0x010bfb50u);
+    constexpr uint32_t kMcOpen = con::region::address(0x002E0F78u);
+    constexpr uint32_t kLgKbMInit = con::region::address(0x002E6ED0u);
+    constexpr uint32_t kLgAudEnumHint = con::region::address(0x002EA150u);
     constexpr uint32_t kLgReturnZero[] = {
         0x002E6D70u, 0x002E7070u, 0x002E70F8u, 0x002E7138u, 0x002E7188u, 0x002E9098u, 0x002E9550u, 0x002E96B8u,
         0x002E9828u, 0x002E9998u, 0x002E9B08u, 0x002E9BF8u, 0x002E9D70u, 0x002E9EF8u, 0x002EA080u, 0x002EA1C0u,
@@ -113,12 +115,14 @@ namespace
         con::widescreen::install(runtime);
         runtime.registerFunction(kWaterStep, &waterStep);
         runtime.registerFunction(kInitVif, &returnVoid);
+        if constexpr (con::region::europe)
+            runtime.registerFunction(kInitEzNetCtl, &returnZero);
         runtime.registerFunction(kMcOpen, &openCardFile);
         runtime.registerFunction(kLgKbMInit, &keyboardAbsent);
         runtime.registerFunction(kLgAudEnumHint, &headsetHintNone);
         for (uint32_t address : kLgReturnZero)
-            runtime.registerFunction(address, &returnZero);
+            runtime.registerFunction(con::region::address(address), &returnZero);
     }
 }
 
-BOZO_PORT("Champions of Norrath (USA)", "SLUS_205.65", kConEntry, &install)
+BOZO_PORT(con::region::title, con::region::boot, kConEntry, &install)

@@ -1,9 +1,13 @@
 // The game sets its frustum (worldSetFrustum) at worldInit from the aspect at gp - 0x792c and every cutscene frame from
 // gp - 0x7838; the aspect only places the side clip planes, the projection does not use it. Widened, the game keeps what
 // lies at the sides of a 16:9 picture.
+#include "con_region.h"
 #include "con_widescreen.h"
 
 #include "con_functions.h"
+#ifdef CON_EUROPE
+#include "con_calls.h"
+#endif
 
 #include "bozo/context.h"
 
@@ -16,8 +20,8 @@ namespace con::widescreen
 {
     namespace
     {
-        constexpr uint32_t kWorldSetFrustum = 0x00177810u;
-        constexpr uint32_t kWorldAspect = 0x792cu;
+        constexpr uint32_t kWorldSetFrustum = con::region::address(0x00177810u);
+        constexpr uint32_t kWorldAspect = 0x3faa3d70u;
         constexpr uint32_t kWorldFov = 0x42480000u, kWorldFar = 0x42a00000u, kWorldNear = 0x3f800000u;
         constexpr uint32_t kGuestFrame = 0x80u;
 
@@ -76,7 +80,7 @@ namespace con::widescreen
         if (g_frustum[0] && g_frustumWide != wide)
         {
             if (!g_frustum[1])
-                std::memcpy(&g_frustum[1], rdram + ((getRegU32(ctx, 28) - kWorldAspect) & 0x1ffffffu), 4);
+                g_frustum[1] = kWorldAspect;
             resetWorldFrustum(rdram, ctx, rt);
         }
     }

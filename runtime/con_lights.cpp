@@ -1,3 +1,4 @@
+#include "con_region.h"
 #include "con_lights.h"
 
 #include <algorithm>
@@ -21,11 +22,11 @@ namespace con::lights
             return value;
         }
 
-        constexpr uint32_t kLightGrid = 0x004f40f0u, kFillDirection = 0x004f40e0u, kSunDirection = 0x004f40d0u;
-        constexpr uint32_t kView = 0x0037ef00u, kFixedAmbient = 0x004841b8u, kSceneSunDirection = 0x004f406cu;
-        constexpr int32_t kSceneSunScale = -0x38c8;
-        constexpr int32_t kLightGroup = -0x3f44, kLightScale = -0x1188, kFillColour = -0x1190, kSunColour = -0x1198,
-                          kAmbientColour = -0x11a0;
+        constexpr uint32_t kLightGrid = con::region::address(0x004f40f0u), kFillDirection = con::region::address(0x004f40e0u), kSunDirection = con::region::address(0x004f40d0u);
+        constexpr uint32_t kView = con::region::address(0x0037ef00u), kFixedAmbient = con::region::address(0x004841b8u), kSceneSunDirection = con::region::address(0x004f406cu);
+        constexpr int32_t kSceneSunScale = con::region::offset(-0x38c8);
+        constexpr int32_t kLightGroup = con::region::offset(-0x3f44), kLightScale = con::region::offset(-0x1188), kFillColour = con::region::offset(-0x1190), kSunColour = con::region::offset(-0x1198),
+                          kAmbientColour = con::region::offset(-0x11a0);
 
         Vec3 colourAt(const uint8_t *rdram, uint32_t address, float scale = 1.0f)
         {
@@ -134,8 +135,8 @@ namespace con::lights
 
     namespace
     {
-        constexpr uint32_t kWorldLightLevel = 0x004f4094u;
-        constexpr int32_t kAmbientReach = -0x7d30, kTurnScale = -0x7d2c;
+        constexpr uint32_t kWorldLightLevel = con::region::address(0x004f4094u);
+        constexpr float kAmbientReach = 9.9999995e20f, kTurnScale = 0.000030518509f;
         constexpr uint32_t kQuarterTurns = 0x1, kFlash = 0x100, kUnlit = 0x200, kBright = 0x2000;
         constexpr size_t kFound = 31;
 
@@ -173,7 +174,7 @@ namespace con::lights
         if (flags & (kFlash | kBright | kUnlit)) {
             const float level = flags & kFlash ? -230.0f : flags & kBright ? 230.0f : 0.0f;
             lights.colour[0] = {level, level, level, 0.0f};
-            lights.reach[0] = guest<float>(rdram, gp + uint32_t(kAmbientReach));
+            lights.reach[0] = kAmbientReach;
             lights.falloff[0] = -1.0f;
             return lights;
         }
@@ -196,7 +197,7 @@ namespace con::lights
                     std::swap(key, kept);
         }
         const uint16_t turn = guest<uint16_t>(rdram, record + 0x36);
-        const float scale = guest<float>(rdram, gp + uint32_t(kTurnScale));
+        const float scale = kTurnScale;
         const float cosine = float(int16_t(turn)) * scale, sine = float(guest<int16_t>(rdram, record + 0x38)) * scale;
         int32_t first = 0, last = 3;
         for (int32_t key : nearest) {
