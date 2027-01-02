@@ -16,9 +16,13 @@
 // - A player's object at + 0x5570.
 // - Experience goes through givePlayerExperience(player, amount), level changes through newLevel(name), as the
 //   level scripts do.
+#include "con_region.h"
 #include "con_cheats.h"
 
 #include "con_functions.h"
+#ifdef CON_EUROPE
+#include "con_calls.h"
+#endif
 
 #include "bozo/context.h"
 
@@ -33,14 +37,14 @@ namespace con::cheats
 {
     namespace
     {
-        constexpr uint32_t kPlayersAt = 0x408600u, kPlayerSize = 0x5db0u, kPlayerCount = 0x34b8u;
+        constexpr uint32_t kPlayersAt = con::region::address(0x408600u), kPlayerSize = 0x5db0u, kPlayerCount = -con::region::offset(-0x34b8);
         constexpr uint32_t kHealth = 0xacu, kHealthMax = 0xb0u, kMana = 0xc4u, kManaMax = 0xc8u, kGold = 0xe8u;
         constexpr uint32_t kLevel = 0x59u, kExperience = 0x5cu, kPlayerObject = 0x5570u;
-        constexpr uint32_t kCreatureHurt = 0x00113618u, kObjectFlags = 0xcu, kObjectOwned = 0x80u, kObjectOwner = 0x4cu;
+        constexpr uint32_t kCreatureHurt = con::region::address(0x00113618u), kObjectFlags = 0xcu, kObjectOwned = 0x80u, kObjectOwner = 0x4cu;
         constexpr uint32_t kCreatureHealth = 0x230u;
-        constexpr uint32_t kLevelName = 0x37f988u, kLevelNameBytes = 0x40u;
-        constexpr uint32_t kInvulnerable = 0x3824u, kDebugMenu = 0x1f44u;
-        constexpr uint32_t kWarpMenu = 0x37f320u, kWarpEntry = 0x10u, kWarpEntries = 64u;
+        constexpr uint32_t kLevelName = con::region::address(0x37f988u), kLevelNameBytes = 0x40u;
+        constexpr uint32_t kInvulnerable = -con::region::offset(-0x3824), kDebugMenu = -con::region::offset(-0x1f44);
+        constexpr uint32_t kWarpMenu = con::region::address(0x37f320u), kWarpEntry = 0x10u, kWarpEntries = 64u;
         constexpr uint32_t kGuestFrame = 0x80u;
 
         std::atomic<bool> g_invulnerable{false}, g_debugMenu{false}, g_oneHitKill{false};

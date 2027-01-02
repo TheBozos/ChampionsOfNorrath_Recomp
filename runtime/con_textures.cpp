@@ -1,3 +1,4 @@
+#include "con_region.h"
 #include "con_textures.h"
 
 #include <algorithm>
@@ -433,8 +434,8 @@ namespace con::textures
 
     namespace
     {
-        constexpr uint32_t kLumps = 0x006cb280u;
-        constexpr int32_t kLumpCount = -0x3a64, kGeneration = -0x3a68;
+        constexpr uint32_t kLumps = con::region::address(0x006cb280u);
+        constexpr int32_t kLumpCount = con::region::offset(-0x3a64), kGeneration = con::region::offset(-0x3a68);
 
         uint32_t word(const uint8_t *rdram, uint32_t address)
         {

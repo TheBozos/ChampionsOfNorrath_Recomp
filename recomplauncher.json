@@ -6,9 +6,9 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Your disc image (.iso) of Champions of Norrath, the USA release (SLUS-20565): the whole dual-layer DVD, both layers.",
+      "label": "Your disc image (.iso) of Champions of Norrath, both DVD layers (SLUS-20565, SLES-52325 or SLES-52373).",
       "formats": [{ "type": "file" }],
-      "check": { "ids": ["SLUS-20565"] }
+      "check": { "ids": ["SLUS-20565", "SLES-52325", "SLES-52373"] }
     }
   ],
   "prepare": {
@@ -21,7 +21,7 @@
   },
   "start": {
     "program": ["game/norrath.exe", "game/con"],
-    "args": ["--elf", "{install}/game/SLUS_205.65", "--iso", "{install}/game/disc.iso"],
+    "args": ["--iso", "{install}/game/disc.iso"],
     "env": { "PS2X_USER_DIR": "{data}" }
   },
   "folders": {
@@ -45,9 +45,9 @@
     },
     {
       "id": "frame_rate", "label": "Frame rate",
-      "help": "Above 60, frames between the game's are drawn in between; the game itself still runs at its own speed.",
+      "help": "Higher refresh rates interpolate frames while the game runs at its original speed.",
       "choices": [
-        { "label": "60 (the game's)", "set": { "video/frame_rate": "game" } },
+        { "label": "Game rate (50 or 60)", "set": { "video/frame_rate": "game" } },
         { "label": "Monitor's refresh", "set": { "video/frame_rate": "monitor" } },
         { "label": "120", "set": { "video/frame_rate": "120" } },
         { "label": "144", "set": { "video/frame_rate": "144" } },

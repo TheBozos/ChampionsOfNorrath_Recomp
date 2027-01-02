@@ -1,4 +1,5 @@
 // The level's geometry chunks drawn natively: decoded once from the stored packet, with the game's camera.
+#include "con_region.h"
 #include "con_world.h"
 
 #include "con_characters.h"
@@ -28,12 +29,12 @@ namespace con::world
     namespace
     {
         constexpr uint32_t kRamMask = 0x1ffffffu;
-        constexpr uint32_t kLevelName = 0x0037f988u, kViewProjection = 0x0037ef30u, kCharacterViewProjection = 0x0037efb0u;
-        constexpr uint32_t kView = 0x0037ef00u, kScrollingEnvironment = 0x4;
-        constexpr int32_t kLevelOptions = -0x3530, kTick = -0x354c;
+        constexpr uint32_t kLevelName = con::region::address(0x0037f988u), kViewProjection = con::region::address(0x0037ef30u), kCharacterViewProjection = con::region::address(0x0037efb0u);
+        constexpr uint32_t kView = con::region::address(0x0037ef00u), kScrollingEnvironment = 0x4;
+        constexpr int32_t kLevelOptions = con::region::offset(-0x3530), kTick = con::region::offset(-0x354c);
         constexpr float kScreenTerm = 0.07f, kGsOffset = 2048.0f;
-        constexpr int32_t kWaterTexture = -0x3850, kWaterColour = -0x389c, kWaterFix = -0x38a4, kWaterScale = -0x3894;
-        constexpr int32_t kWaterColour2 = -0x3898, kWaterFix2 = -0x38a0, kWaterScale2 = -0x3890, kWaterStep = -0x79a0;
+        constexpr int32_t kWaterTexture = con::region::offset(-0x3850), kWaterColour = con::region::offset(-0x389c), kWaterFix = con::region::offset(-0x38a4), kWaterScale = con::region::offset(-0x3894);
+        constexpr int32_t kWaterColour2 = con::region::offset(-0x3898), kWaterFix2 = con::region::offset(-0x38a0), kWaterScale2 = con::region::offset(-0x3890);
         constexpr uint32_t kWaterSecondSet = 0x1000;
         constexpr float kWaterSlope = 0.0499200001f;
         constexpr float kCharacterDepth = 1.0f / 1125899906842624.0f;
@@ -481,7 +482,7 @@ namespace con::world
         const int32_t fix = int32_t(gpWord(rdram, ctx, second ? kWaterFix2 : kWaterFix));
         const float scale = guest<float>(rdram, getRegU32(ctx, 28) + uint32_t(second ? kWaterScale2 : kWaterScale));
         const float minX = guest<float>(rdram, chunk + 0x8), minY = guest<float>(rdram, chunk + 0xc), maxX = guest<float>(rdram, chunk + 0x14);
-        const float step = std::floor(maxX - minX + 0.5f) * guest<float>(rdram, getRegU32(ctx, 28) + uint32_t(kWaterStep));
+        const float step = std::floor(maxX - minX + 0.5f) * 0.03333333f;
         const float originX = std::floor(minX + 0.5f), originY = std::floor(minY + 0.5f);
         const float originZ = float(guest<int32_t>(rdram, chunk + 0x30)) * 0.25f;
         const auto height = [&](uint32_t row, uint32_t column) {
@@ -663,10 +664,10 @@ namespace con::world
         auto &renderer = bozo::render::Renderer::instance();
         bozo::render::Screen screen;
         const float extent = con::widescreen::extent();
-        screen.originX = -640.0f * extent;
-        screen.originY = -224.0f;
-        screen.width = 1280.0f * extent;
-        screen.height = 448.0f;
+        screen.originX = -region::width * extent;
+        screen.originY = -region::height / 2.0f;
+        screen.width = 2 * region::width * extent;
+        screen.height = region::height;
         screen.depthMax = 4096.0f;
         renderer.beginFrame(screen);
         if (clearColour & 0x00ffffffu) {
@@ -684,9 +685,9 @@ namespace con::world
                 vertex.rgba = (clearColour & 0x00ffffffu) | 0x80000000u;
                 return vertex;
             };
-            const float side = 640.0f * extent;
-            const bozo::render::Vertex quad[6] = {corner(-side, -224), corner(side, -224), corner(-side, 224),
-                                                  corner(side, -224), corner(side, 224), corner(-side, 224)};
+            const float side = region::width * extent, half = region::height / 2.0f;
+            const bozo::render::Vertex quad[6] = {corner(-side, -half), corner(side, -half), corner(-side, half),
+                                                  corner(side, -half), corner(side, half), corner(-side, half)};
             renderer.draw(material, kIdentity, quad, 6u);
         }
         con::characters::submit(true);

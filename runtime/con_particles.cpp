@@ -1,4 +1,5 @@
 // The particle systems drawn natively: each live particle of drawPS's lists becomes a camera-facing sprite.
+#include "con_region.h"
 #include "con_particles.h"
 
 #include "con_textures.h"
@@ -22,21 +23,21 @@ namespace con::particles
     namespace
     {
         constexpr uint32_t kRamMask = 0x1ffffffu;
-        constexpr uint32_t kDrawPS = 0x00185c38u, kDrawSingleParticles = 0x001820f8u, kDrawLines = 0x00184cd8u;
-        constexpr uint32_t kLines = 0x006f4880u, kLineSize = 0x24u, kMaxLines = 0x80u;
-        constexpr int32_t kLineCount = -0xff4;
-        constexpr uint32_t kDrawDistortion = 0x00181758u, kDistortionLists = 0x0037f7f0u, kJitter = 0x006ffe60u;
+        constexpr uint32_t kDrawPS = con::region::address(0x00185c38u), kDrawSingleParticles = con::region::address(0x001820f8u), kDrawLines = con::region::address(0x00184cd8u);
+        constexpr uint32_t kLines = con::region::address(0x006f4880u), kLineSize = 0x24u, kMaxLines = 0x80u;
+        constexpr int32_t kLineCount = con::region::offset(-0xff4);
+        constexpr uint32_t kDrawDistortion = con::region::address(0x00181758u), kDistortionLists = con::region::address(0x0037f7f0u), kJitter = con::region::address(0x006ffe60u);
         constexpr int32_t kDistortionBudget = 100;
         constexpr float kDistortionNear = 20.0f, kDistortionGuardX = 700.0f, kDistortionGuardY = 300.0f;
         constexpr float kLineNear = 20.0f, kLineGuardX = 1400.0f, kLineGuardY = 1000.0f;
-        constexpr uint32_t kView = 0x0037ef00u, kFaceRecords = 0x006ec880u;
-        constexpr int32_t kFaceCount = -0xff8, kGlowTexture = -0x2a88;
+        constexpr uint32_t kView = con::region::address(0x0037ef00u), kFaceRecords = con::region::address(0x006ec880u);
+        constexpr int32_t kFaceCount = con::region::offset(-0xff8), kGlowTexture = con::region::offset(-0x2a88);
         constexpr uint16_t kRotated = 0x1, kAdditive = 0x2, kBackground = 0x4;
         constexpr size_t kMaxFaceTextures = 256;
-        constexpr uint32_t kMainSystem = 0x0037f730u, kViewProjection = 0x0037ef30u, kLifetimes = 0x0037f720u;
-        constexpr uint32_t kPages = 0x00780080u, kPageData = 0x00700080u, kTypes = 0x00780300u, kNow = 0x004869f4u;
-        constexpr uint32_t kAtlasMap = 0x006ec800u, kTrailMap = 0x006ec810u;
-        constexpr uint32_t kTrails = 0x00780b00u, kTrailRows = 0x0037f930u;
+        constexpr uint32_t kMainSystem = con::region::address(0x0037f730u), kViewProjection = con::region::address(0x0037ef30u), kLifetimes = con::region::address(0x0037f720u);
+        constexpr uint32_t kPages = con::region::address(0x00780080u), kPageData = con::region::address(0x00700080u), kTypes = con::region::address(0x00780300u), kNow = con::region::address(0x004869f4u);
+        constexpr uint32_t kAtlasMap = con::region::address(0x006ec800u), kTrailMap = con::region::address(0x006ec810u);
+        constexpr uint32_t kTrails = con::region::address(0x00780b00u), kTrailRows = con::region::address(0x0037f930u);
         constexpr uint8_t kTrailPairs = 0x2, kTrailAdditive = 0x4, kTrailMultiply = 0x8;
         constexpr float kGuardX = 800.0f, kGuardY = 400.0f;
         constexpr uint32_t kLocalMatrix = 0x100u;
@@ -269,7 +270,7 @@ namespace con::particles
             batch.material.depthWrite = false;
             int32_t budget = kDistortionBudget;
             const float extent = con::widescreen::extent();
-            const int32_t frameLeft = int32_t(640.0f * extent), frameRight = int32_t(1280.0f * extent) - 2;
+            const int32_t frameLeft = int32_t(region::width * extent), frameRight = int32_t(2 * region::width * extent) - 2;
             for (uint32_t k = 0; k < 4; ++k)
                 drawList(rdram, kDistortionLists + k * 0x10u, now, std::numeric_limits<int32_t>::max(), [&](const Particle &p, uint32_t n) {
                     if (budget-- < 0)
@@ -289,7 +290,7 @@ namespace con::particles
                     const uint32_t jitter = kJitter + (uint32_t(int32_t(float(int32_t(guest<int16_t>(rdram, kNow)) + int32_t(102 * next)) * field(8))) & 0x3fu) * 8u;
                     const int32_t cells = (size + 15) >> 4, width = cells * 4, height = cells * 2;
                     const int32_t sx = std::min(std::max(((x - 2 * size) >> 4) + frameLeft + guest<int32_t>(rdram, jitter), 0), frameRight - width);
-                    const int32_t sy = std::min(std::max(((y - size) >> 4) + 224 + guest<int32_t>(rdram, jitter + 4), 0), 446 - height);
+                    const int32_t sy = std::min(std::max(((y - size) >> 4) + region::height / 2 + guest<int32_t>(rdram, jitter + 4), 0), region::height - 2 - height);
                     const float cz = clip[2] * iw;
                     const auto vertex = [&](int32_t dx, int32_t dy, float u, float v, uint32_t a) {
                         bozo::render::Vertex out;

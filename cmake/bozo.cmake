@@ -1,7 +1,7 @@
 # Champions of Norrath on BozoEngine: the game's EE code recompiled by bozo-recomp, CoN's runtime/ on BozoEngine's port
 # API, every Sony library native.
 #
-#   cmake -S . -B build/bozo -G Ninja -DCON_ELF=<SLUS_205.65> [-DBOZO_ENGINE_DIR=<BozoEngine>] [-DBOZO_FFMPEG_ROOT=<dir>]
+#   cmake -S . -B build/bozo -G Ninja -DCON_ELF=<boot ELF> [-DBOZO_ENGINE_DIR=<BozoEngine>] [-DBOZO_FFMPEG_ROOT=<dir>]
 #
 # Targets: con-headless (no window, BozoEngine's free host); with -DCON_WINDOW=ON con, the game in a window (norrath.exe
 # on Windows: CON is a reserved file name there).
@@ -14,7 +14,7 @@ if(NOT BOZO_ENGINE_DIR OR BOZO_ENGINE_DIR STREQUAL "${CMAKE_SOURCE_DIR}/BozoEngi
     set(BOZO_ENGINE_DIR "${bozo_engine_tree}")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/bozo_engine.json")
 endif()
-set(CON_ELF "" CACHE FILEPATH "CoN's executable (SLUS_205.65), extracted from the disc")
+set(CON_ELF "" CACHE FILEPATH "CoN's executable (boot ELF), extracted from the disc")
 set(CON_IRX_DIR "" CACHE PATH "The disc's BG/0MOD folder (default: next to CON_ELF)")
 set(CON_GEN_FILES 32 CACHE STRING "How many .cpp files the generated code is split into")
 set(CON_GEN_OPT "-O1" CACHE STRING "Optimisation of the generated code")
@@ -117,14 +117,52 @@ if(NOT CON_ELF)
     return()
 endif()
 
+get_filename_component(con_boot "${CON_ELF}" NAME)
+set(region_args)
+set(region_files)
+if(con_boot MATCHES "^SLES_523[.](25|73)$")
+    get_filename_component(con_disc "${CON_ELF}" DIRECTORY)
+    set(psrs "${con_disc}/BG/DATA/PSRS.BIN")
+    set(bindings "${CMAKE_SOURCE_DIR}/recomp/regions.txt")
+    set(region_dir "${CMAKE_BINARY_DIR}/region")
+    set(region_args "${con_boot}" "${bindings}")
+    set(region_files "${CMAKE_SOURCE_DIR}/scripts/con_region.py" "${bindings}")
+    add_custom_command(
+        OUTPUT "${region_dir}/${con_boot}" "${region_dir}/con_addresses.h" "${region_dir}/con_calls.h"
+        COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/scripts/con_region.py" "${CON_ELF}" "${psrs}" "${bindings}" "${region_dir}"
+        DEPENDS "${CON_ELF}" "${psrs}" ${region_files}
+        COMMENT "Preparing the local ${con_boot} image")
+    set(CON_ELF "${region_dir}/${con_boot}")
+    add_custom_target(con_region DEPENDS "${CON_ELF}")
+    add_dependencies(con_textures con_region)
+    target_compile_definitions(con_textures PUBLIC CON_EUROPE)
+    target_include_directories(con_textures PUBLIC "${region_dir}")
+
+    # BozoEngine 0.7.123 shares quick slots across every build in the user folder.
+    if(CON_WINDOW)
+        set(panel_source "${BOZO_ENGINE_DIR}/runtime/app/panel.cpp")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${panel_source}")
+        file(READ "${panel_source}" panel_original)
+        string(REPLACE "\"states\"" "\"states/${con_boot}\"" panel_region "${panel_original}")
+        if(panel_region STREQUAL panel_original)
+            message(FATAL_ERROR "CoN: cannot isolate ${con_boot} quick slots with this engine")
+        endif()
+        file(CONFIGURE OUTPUT "${region_dir}/panel.cpp" CONTENT "${panel_region}" @ONLY)
+        get_target_property(app_sources bozo_app SOURCES)
+        list(FILTER app_sources EXCLUDE REGEX "(^|/)panel[.]cpp([.](o|obj))?$")
+        set_property(TARGET bozo_app PROPERTY SOURCES "${app_sources}" "${region_dir}/panel.cpp")
+        target_include_directories(bozo_app PRIVATE "${BOZO_ENGINE_DIR}/runtime/app")
+    endif()
+endif()
+
 set(overrides_list "${gen_dir}/con_overrides.txt")
 set(externals "${gen_dir}/con_externals.txt")
 
 add_custom_command(
     OUTPUT ${overrides_list}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${gen_dir}
-    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/con_overrides_list.py" "${CMAKE_SOURCE_DIR}/runtime" ${overrides_list}
-    DEPENDS "${CMAKE_SOURCE_DIR}/tools/con_overrides_list.py" ${CON_RUNTIME_SOURCES}
+    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/con_overrides_list.py" "${CMAKE_SOURCE_DIR}/runtime" ${overrides_list} ${region_args}
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/con_overrides_list.py" ${CON_RUNTIME_SOURCES} ${region_files}
     COMMENT "Listing CoN's overrides")
 add_custom_command(
     OUTPUT ${externals}

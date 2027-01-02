@@ -1,5 +1,9 @@
 // Movie pictures (libmpeg, decoded natively) shown as the window's backdrop while VIMoviePlay runs.
+#include "con_region.h"
 #include "con_functions.h"
+#ifdef CON_EUROPE
+#include "con_calls.h"
+#endif
 
 #include "bozo/port.h"
 #include "bozo/render/movie.h"
@@ -13,7 +17,7 @@ namespace con::movies
 {
     namespace
     {
-        constexpr uint32_t kMoviePlay = 0x010dcaa0u;
+        constexpr uint32_t kMoviePlay = con::region::address(0x010dcaa0u);
         constexpr uint64_t kBackdropKey = 0x434f4e4d4f564945ull;
 
         uint64_t g_version = 0;

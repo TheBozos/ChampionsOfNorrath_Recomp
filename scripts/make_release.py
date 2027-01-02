@@ -835,7 +835,7 @@ class Release:
         sources = os.path.isfile(self.sources_zip + '.sha256')
         lines = [
             '# ChampionsOfNorrath_Recomp %s' % self.version, '',
-            'Champions of Norrath (USA) as a native PC game, built on your PC from **your own disc**: nothing of the '
+            'Champions of Norrath as a native PC game, built on your PC from **your own disc**: nothing of the '
             'game is in this download.', '',
             "## What's new", '', self.changelog_section.strip(), '',
             '## Download', '',
@@ -846,7 +846,7 @@ class Release:
             '2. Unzip it anywhere you like except Program Files, with about 15 GB free, and double-click '
             '**CoN Launcher.exe**. It is not signed: on *Windows protected your PC*, click **More info**, then '
             '**Run anyway**.',
-            '3. Select your disc image (USA, SLUS-20565, the whole dual-layer DVD), **Prepare the game** '
+            '3. Select your disc image (SLUS-20565, SLES-52325 or SLES-52373, both DVD layers), **Prepare the game** '
             '(once; the compile takes a while), **Play**.', '',
             'Saves and settings are in `%APPDATA%\\CoN_Recomp`; they stay across updates.',
             '',
@@ -1348,8 +1348,7 @@ What this is
   A native PC version of Champions of Norrath (PS2), built on your own PC from YOUR OWN disc.
   Nothing of the game is in this download: no game files, no code taken from the game.
   Requires Windows 10 version 1903 or newer (or Windows 11), a 64-bit CPU and OpenGL 3.3.
-  You need a disc image of the USA release (SLUS-20565): a .iso of the whole dual-layer DVD, both layers.
-  Discs of the other regions are not supported.
+  Use an ISO of both layers of the US (SLUS-20565) or European (SLES-52325 or SLES-52373) DVD.
 
 Before you start: check the download
   The release page gives the SHA-256 of {name}.zip. In PowerShell:
@@ -1394,9 +1393,7 @@ De quoi s'agit-il
   Une version PC native de Champions of Norrath (PS2), construite sur votre PC à partir de VOTRE PROPRE disque.
   Rien du jeu n'est dans ce téléchargement : aucun fichier du jeu, aucun code issu du jeu.
   Nécessite Windows 10 version 1903 ou ultérieure (ou Windows 11), un processeur 64 bits et OpenGL 3.3.
-  Il vous faut une image disque de la version américaine (SLUS-20565) : un .iso du DVD double couche entier, les deux
-  couches.
-  Les disques des autres régions ne sont pas pris en charge.
+  Utilisez une image ISO des deux couches du DVD américain (SLUS-20565) ou européen (SLES-52325 ou SLES-52373).
 
 Avant de commencer : vérifiez le téléchargement
   La page de la version donne le SHA-256 de {name}.zip. Dans PowerShell :
@@ -1458,8 +1455,7 @@ What this is
   A native PC version of Champions of Norrath (PS2), built on your own PC from YOUR OWN disc.
   Nothing of the game is in this download: no game files, no code taken from the game.
   Requires a 64-bit Linux with X11 or Wayland and OpenGL 3.3.
-  You need a disc image of the USA release (SLUS-20565): a .iso of the whole dual-layer DVD, both layers.
-  Discs of the other regions are not supported.
+  Use an ISO of both layers of the US (SLUS-20565) or European (SLES-52325 or SLES-52373) DVD.
 
 Before you start: check the download
       sha256sum {archive}

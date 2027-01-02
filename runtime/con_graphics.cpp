@@ -1,4 +1,5 @@
 // CoN's hardware-only output instructions: no consumer exists natively, so they are replaced before they reach MMIO.
+#include "con_region.h"
 #include "con_characters.h"
 #include "con_cheats.h"
 #include "con_guest_call.h"
@@ -71,7 +72,9 @@ namespace con::graphics
         };
 
         constexpr auto kSorted = [] {
-            auto sites = std::to_array(kHardwareOutput);
+            std::array<std::pair<uint32_t, uint32_t>, std::size(kHardwareOutput)> sites{};
+            for (size_t i = 0; i < sites.size(); ++i)
+                sites[i] = {con::region::address(kHardwareOutput[i]), kHardwareOutput[i]};
             std::sort(sites.begin(), sites.end());
             return sites;
         }();
@@ -81,14 +84,16 @@ namespace con::graphics
 
         bool instruction(uint8_t *ram, R5900Context *ctx, Runtime *rt, uint32_t pc)
         {
-            if (!std::binary_search(kSorted.begin(), kSorted.end(), pc))
+            const auto site = std::lower_bound(kSorted.begin(), kSorted.end(), std::pair{pc, 0u});
+            if (site == kSorted.end() || site->first != pc)
                 return false;
+            pc = site->second;
             if (pc == 0x0018e4e0u || pc == 0x0018e658u)
                 setRegU64(ctx, 3, (bozo::port::vblankCount(rt) & 1u) << 13);
             else if (std::binary_search(kChcrReads.begin(), kChcrReads.end(), pc))
                 setRegU64(ctx, 3, 0);
             else if (pc == 0x0015efe4u || pc == 0x0015f068u)
-                setRegU64(ctx, 2, 0);
+                setRegU64(ctx, con::region::europe ? 4 : 2, 0);
             else if (pc == 0x0016c0acu) {
                 con::characters::drawAttachment(ram, ctx);
                 setRegU64(ctx, 4, getRegU64(ctx, 29));
@@ -104,9 +109,7 @@ namespace con::graphics
             }
             else if (pc == 0x001793b8u) {
                 con::world::drawModel(ram, ctx);
-                uint32_t frame;
-                std::memcpy(&frame, ram + ((getRegU32(ctx, 28) - 0x3528u) & 0x1ffffffu), 4);
-                setRegU64(ctx, 2, int64_t(int32_t(frame)));
+                return false;
             }
             else if (pc == 0x00169a78u) {
                 if (getRegU32(ctx, 16) == 1)
@@ -121,15 +124,11 @@ namespace con::graphics
             }
             else if (pc == 0x00179010u) {
                 con::world::drawWater(ram, ctx);
-                uint32_t packet;
-                std::memcpy(&packet, ram + ((getRegU32(ctx, 28) - 0x3528u) & 0x1ffffffu), 4);
-                setRegU64(ctx, 4, int64_t(int32_t(packet)));
+                return false;
             }
             else if (pc == 0x00185424u) {
                 con::particles::drawTrails(ram, ctx);
-                uint32_t packet;
-                std::memcpy(&packet, ram + ((getRegU32(ctx, 28) - 0x3528u) & 0x1ffffffu), 4);
-                setRegU64(ctx, 3, int64_t(int32_t(packet)));
+                return false;
             }
             else if (pc == 0x00179c00u) {
                 con::world::drawChunk(ram, ctx);
@@ -140,7 +139,7 @@ namespace con::graphics
             return true;
         }
 
-        constexpr uint32_t kDrawWaitFinished = 0x0015faa0u, kClearColour = 0x1374u;
+        constexpr uint32_t kDrawWaitFinished = con::region::address(0x0015faa0u), kClearColour = -con::region::offset(-0x1374);
 
         bozo::app::FramePacer g_pacer;
         uint64_t g_frameEndCycle = 0;
@@ -150,7 +149,7 @@ namespace con::graphics
         // the EE clock, and the sound made on it, would run fast.
         void holdToRealTime(R5900Context *ctx, Runtime *rt)
         {
-            g_pacer.setCap(60u);
+            g_pacer.setCap(region::refresh);
             g_pacer.setPaced(true);
             const uint64_t real = static_cast<uint64_t>(g_pacer.frameEnd() * static_cast<double>(bozo::port::kEeClockHz));
             const uint64_t accounted = bozo::port::now(rt) - g_frameEndCycle;

@@ -2,7 +2,7 @@
 (runtime.registerFunction(<address>, ...)), whatever environment toggle guards it, and every store the store patch
 tells apart (a "// bozo:store <constant>" line next to it).
 
-    python tools/con_overrides_list.py <runtime folder> <out.txt>
+    python tools/con_overrides_list.py <runtime folder> <out.txt> [<boot name> <regions.txt>]
 
 The generated code must route every one of them to the runtime: BozoEngine checks at startup that each registered
 override is an external of the generated code (bozo::port::undeclared) and refuses to run otherwise.
@@ -21,10 +21,17 @@ NATIVE = re.compile(r'//\s*bozo:native\s+(k\w+)')
 
 def main():
     folder, out = Path(sys.argv[1]), Path(sys.argv[2])
-    files = sorted(folder.glob('*.cpp'))
-    constants, perFile = {}, {}
-    for f in files:
+    european = len(sys.argv) > 3
+
+    def source(f):
         text = f.read_text(encoding='utf-8')
+        if not european:
+            text = re.sub(r'if constexpr \(con::region::europe\)\s+runtime\.registerFunction\([^;]+;', '', text)
+        return re.sub(r'con::region::address\((\w+)\)', r'\1', text)
+
+    files = {f: source(f) for f in sorted(folder.glob('*.cpp'))}
+    constants, perFile = {}, {}
+    for f, text in files.items():
         local = {}
         for name, value in CONST.findall(text):
             local[name] = int(value, 16)
@@ -43,8 +50,7 @@ def main():
         errors.append(f'{f.name}: cannot resolve {expr}')
         return None
 
-    for f in files:
-        text = f.read_text(encoding='utf-8')
+    for f, text in files.items():
         arrays = {n: [int(v, 16) for v in re.findall(r'0x[0-9A-Fa-f]+', body)] for n, body in ARRAY.findall(text)}
         loops = {var: arrays.get(arr) for var, arr in LOOP.findall(text)}
         for expr in REGISTER.findall(text):
@@ -66,6 +72,15 @@ def main():
                 native[a] = f'{f.name}: {name}'
     if errors:
         sys.exit('\n'.join(errors))
+    if european:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+        from con_region import EUROPE, mapping
+        addresses = mapping(Path(sys.argv[4]), EUROPE[sys.argv[3]].column)
+
+        def translate(items):
+            return {addresses[a][0]: where for a, where in items.items() if addresses[a][0]}
+
+        overrides, stores, native = map(translate, (overrides, stores, native))
     lines = ['# CoN\'s overrides and patched stores (tools/con_overrides_list.py from runtime/*.cpp). Do not edit.']
     lines += [f'override 0x{a:x}  # {where}' for a, where in sorted(overrides.items())]
     lines += [f'store 0x{a:x}  # {where}' for a, where in sorted(stores.items())]

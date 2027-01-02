@@ -1,7 +1,7 @@
 // con-headless: Champions of Norrath on BozoEngine with no window. Every library native, the disc image read,
 // BozoEngine's own timing, CoN's overrides native.
 //
-//   con-headless [--frames n] [--elf SLUS_205.65] [--iso image] [--pad-script [n=]file]... [--card-dir dir]
+//   con-headless [--frames n] [--elf path] [--iso image] [--pad-script [n=]file]... [--card-dir dir]
 //                [--report n] [--print] [--quiet] [--no-sound] [--drive]
 #include "con_audio.h"
 #include "con_drive.h"

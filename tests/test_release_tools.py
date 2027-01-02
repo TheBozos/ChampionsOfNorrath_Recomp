@@ -677,8 +677,7 @@ class RecompLauncherTests(unittest.TestCase):
         self.assertEqual(prepare['args'][prepare['args'].index('--game') + 1], '{install}/game')
         self.assertEqual(start['program'], ['game/norrath.exe', 'game/con'])
         self.assertIn(con_build.GAME_EXE + con_build.EXE, ('norrath.exe', 'con'))
-        self.assertEqual(start['args'], ['--elf', '{install}/game/' + con_build.RELEASES[0].boot, '--iso',
-                                         '{install}/game/disc.iso'])
+        self.assertEqual(start['args'], ['--iso', '{install}/game/disc.iso'])
         # Everything the game writes (cards, settings, logs, save states) in RecompLauncher's {data}.
         self.assertEqual(start['env'], {'PS2X_USER_DIR': '{data}'})
         self.assertEqual(m['saves'], ['{data}/mc0', '{data}/mc1'])

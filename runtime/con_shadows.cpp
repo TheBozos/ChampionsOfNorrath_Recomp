@@ -1,5 +1,6 @@
 // Character shadows drawn natively: the blob surface modelDrawShadow renders on the GS is built on the CPU from the same
 // sample points, then laid on the ground the way the game's quad is.
+#include "con_region.h"
 #include "con_shadows.h"
 
 #include "con_textures.h"
@@ -21,8 +22,8 @@ namespace con::shadows
     namespace
     {
         constexpr uint32_t kRamMask = 0x1ffffffu, kMaxJoints = 64, kSurface = 128;
-        constexpr uint32_t kViewProjection = 0x0037ef30u, kView = 0x0037ef00u;
-        constexpr int32_t kShadowScale = -0x3970, kShadowBrightness = -0x395c;
+        constexpr uint32_t kViewProjection = con::region::address(0x0037ef30u), kView = con::region::address(0x0037ef00u);
+        constexpr int32_t kShadowScale = con::region::offset(-0x3970), kShadowBrightness = con::region::offset(-0x395c);
         constexpr float kSkew = 1.0f / 384.0f, kNudge = 12.0f;
 
         template <typename T>

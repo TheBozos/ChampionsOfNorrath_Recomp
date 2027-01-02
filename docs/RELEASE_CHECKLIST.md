@@ -17,6 +17,8 @@ load the copied card in each packaged game. Check that the selected character ap
 
 ## Game
 
+- [ ] Build each European disc in turn in the same install. Check SLES-52325 in French and German and SLES-52373 in Spanish.
+      Start a new character, reach Kelethin, move, open the map and reload a quick save. Verify that changing discs keeps the other slots intact.
 - [ ] The Windows build of the game (`norrath.exe`) built and run from the USA disc.
 - [ ] Record the window from a cold start. Check the legal screen before the Sony logo for shifted
   rows and a seam between the two halves. It can last a single display frame on a fast PC.
