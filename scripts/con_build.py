@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""con_build: from the player's own Champions of Norrath disc (USA, SLUS-20565, the dual-layer DVD) to a game folder that
+"""con_build: from the player's own Champions of Norrath dual-layer DVD to a game folder that
 runs, in one command. Nothing derived from the game is distributed: the disc's files, the generated code and the
 executable are all made here, on the player's PC; the textures are decoded from the disc image while the game runs. The
 game is built on BozoEngine (in BozoEngine/, the release cmake/bozo_engine.json pins; --engine <dir> for another tree).
@@ -10,8 +10,8 @@ game is built on BozoEngine (in BozoEngine/, the release cmake/bozo_engine.json 
 Steps (each skipped when an earlier run finished it with the same inputs; --redo <step> runs it and the ones after
 again; within a step CMake and Ninja rebuild only what changed):
   verify     the disc image or folder: ISO9660 (.iso, .bin/.cue; both layers of the DVD), SYSTEM.CNF's boot file
-             SLUS_205.65, its SHA-1
-  extract    the files the build reads into <out>/disc: the boot ELF and the three sound modules BG/0MOD/LIBSD.IRX,
+             and SHA-1, plus the European overlay when present
+  extract    the files the build reads into <out>/disc: the boot ELF, European PSRS.BIN and sound modules BG/0MOD/LIBSD.IRX,
              SDRDRV.IRX and HELLO.IRX (translated at build time), no outside tool (BozoEngine's
              tools/native_pack/ps2_disc.py); and the image itself as <game>/disc.iso (the game reads its data from it):
              a hard link to the .iso on the same drive, else a copy (a .bin / .cue converted)
@@ -20,7 +20,7 @@ again; within a step CMake and Ninja rebuild only what changed):
   tools      BozoEngine's recompiler and externals writer (bozo-recomp, bozo-externals), built from its sources
   recompile  the externals list (CoN's overrides in runtime/, recomp/con_stubs.txt) and bozo-recomp -> <out>/build/con_gen
   compile    the game (con, norrath.exe on Windows: SDL3, OpenGL 3.3) with its sound modules
-  stage      <game>: the game, SLUS_205.65, disc.iso, "Play CoN.cmd" (play_con.sh on Linux)
+  stage      <game>: the game, its runtime ELF, disc.iso, "Play CoN.cmd" (play_con.sh on Linux)
 
 The build kit (scripts/make_build_kit.py): a folder with kit_manifest.json, the compiler (ucrt64/), a minimal static
 FFmpeg (ffmpeg/), the libraries' sources (deps/: SDL3, Dear ImGui) and an embeddable Python. Used when it sits in
@@ -91,11 +91,17 @@ def configure_gcc_paths(env, compiler_bin):
 ENGINE = os.path.join(ROOT, 'BozoEngine')  # --engine replaces it
 ps2_disc = None  # BozoEngine's tools/native_pack/ps2_disc.py, imported by load_engine()
 
+sys.path.insert(0, os.path.join(ROOT, 'scripts'))
+from con_region import EUROPE
+
+OVERLAY = 'BG/DATA/PSRS.BIN'
 Release = collections.namedtuple('Release', 'boot sha1 what')
 RELEASES = (
     Release('SLUS_205.65', '89fc400cf533d3eacca4264c8c315ad30d9fd735', 'USA disc (SLUS-20565)'),
+    Release('SLES_523.25', EUROPE['SLES_523.25'].sha1, 'Europe disc (SLES-52325, English/French/German)'),
+    Release('SLES_523.73', EUROPE['SLES_523.73'].sha1, 'Europe disc (SLES-52373, English/Spanish)'),
 )
-SUPPORTED = 'the USA disc (SLUS-20565)'
+SUPPORTED = 'SLUS-20565, SLES-52325 or SLES-52373'
 # The disc's files the build reads besides the ELF: the sound modules (cmake/bozo.cmake, CON_IRX_DIR).
 IRX_DIR = 'BG/0MOD'
 DISC_FILES = tuple('%s/%s.IRX' % (IRX_DIR, m) for m in ('LIBSD', 'SDRDRV', 'HELLO'))
@@ -116,7 +122,7 @@ FETCH_NAMES = ['sdl3', 'imgui']
 GAME_EXE = 'norrath' if os.name == 'nt' else 'con'  # CON is a reserved file name on Windows
 EXE = '.exe' if os.name == 'nt' else ''
 KIT_MANIFEST = 'kit_manifest.json'
-RECOMP_INPUTS = ('con_stubs.txt',)
+RECOMP_INPUTS = ('con_stubs.txt', 'regions.txt')
 PLAY_CMD = 'Play CoN.cmd'
 PLAY_SH = 'play_con.sh'
 
@@ -467,7 +473,7 @@ class Build:
         if step == 'verify':
             return fingerprint(file_stamp(self.disc_input()), self.state.get('boot'))
         if step == 'extract':
-            return fingerprint(prev('verify'), DISC_FILES, self.game)
+            return fingerprint(prev('verify'), DISC_FILES, self.game, self.boot(), EUROPE.get(self.boot()))
         if step == 'configure':
             return fingerprint(self.find_toolchain(), a.build_type, a.debug_info, a.fetch_cache, self.ffmpeg_root,
                                self.toolchain_key(), cmake_rc_flags(), ROOT, ENGINE, sys.executable, prev('extract'),
@@ -478,7 +484,8 @@ class Build:
         if step == 'recompile':
             return fingerprint(prev('tools'), tree_stamp(os.path.join(ROOT, 'runtime'), ('.cpp',)),
                                [file_stamp(os.path.join(ROOT, 'recomp', n)) for n in RECOMP_INPUTS],
-                               file_stamp(os.path.join(ROOT, 'tools', 'con_overrides_list.py')))
+                               file_stamp(os.path.join(ROOT, 'tools', 'con_overrides_list.py')),
+                               file_stamp(os.path.join(ROOT, 'scripts', 'con_region.py')))
         if step == 'compile':
             return fingerprint(prev('recompile'),
                                tree_stamp(os.path.join(ROOT, 'bozo'), SOURCE_EXTS),
@@ -506,6 +513,9 @@ class Build:
                 others = [n for n in os.listdir(src) if re.match(r'S[CL][A-Z]{2}_\d{3}\.\d{2}$', n, re.I)]
                 raise BuildError(self.wrong_disc(others[0] if others else None, src))
             digest = sha1_file(os.path.join(src, boot))
+            if boot in EUROPE:
+                path = os.path.join(src, OVERLAY)
+                self.check_overlay(boot, sha1_file(path) if os.path.isfile(path) else None)
         else:
             try:
                 disc = ps2_disc.Disc(src)
@@ -516,6 +526,8 @@ class Build:
                 if boot not in boots():
                     raise BuildError(self.wrong_disc(boot, src))
                 digest = hashlib.sha1(disc.read(boot)).hexdigest()
+                if boot in EUROPE:
+                    self.check_overlay(boot, hashlib.sha1(disc.read(OVERLAY)).hexdigest() if disc.find(OVERLAY) else None)
             finally:
                 disc.close()
         release = release_of(boot, digest)
@@ -526,6 +538,11 @@ class Build:
                              '(%s).' % (boot, digest, expected.sha1, expected.what))
         emit('INFO', 'verify', '%s, %s SHA-1 ok' % (release.what, boot))
         return release
+
+    @staticmethod
+    def check_overlay(boot, digest):
+        if digest != EUROPE[boot].overlay_sha1:
+            raise BuildError('%s is missing or its SHA-1 does not match %s' % (OVERLAY, boot))
 
     @staticmethod
     def wrong_disc(boot, src):
@@ -589,21 +606,23 @@ class Build:
         try:
             img = disc.image
             total = img.size // img.sector_size
-            if os.path.exists(dest) and os.path.getsize(dest) == total * 2048:
+            if os.path.exists(dest) and os.path.samefile(src, dest):
                 return
-            if os.path.exists(dest):
-                os.remove(dest)
+            tmp = dest + '.part'
+            if os.path.exists(tmp):
+                os.remove(tmp)
             if img.sector_size == 2048:
                 try:
-                    os.link(src, dest)
+                    os.link(src, tmp)
+                    os.replace(tmp, dest)
                     return
                 except OSError:
-                    pass
+                    if os.path.exists(tmp):
+                        os.remove(tmp)
             free = shutil.disk_usage(self.game).free
             if free < total * 2048 + (2 << 30):
                 raise BuildError('not enough free space on %s for the disc image: %.1f GB free, about %.1f GB needed'
                                  % (self.game, free / 2**30, (total * 2048 + (2 << 30)) / 2**30))
-            tmp = dest + '.part'
             with open(tmp, 'wb') as f:
                 lba = 0
                 while lba < total:
@@ -617,13 +636,18 @@ class Build:
 
     def wanted(self, rel):
         rel = rel.replace('\\', '/')
-        return rel.upper() == self.boot() or rel.upper() in DISC_FILES
+        return rel.upper() in (self.boot(), *DISC_FILES) or (self.boot() in EUROPE and rel.upper() == OVERLAY)
 
     def extract_files(self, src):
-        """Only what the build reads: the ELF and the sound modules (resumable: finished files stay)."""
+        """Extract the boot ELF, regional overlay and sound modules."""
         os.makedirs(self.disc_dir, exist_ok=True)
-        if os.path.isfile(self.elf()) and sha1_file(self.elf()) != self.release().sha1:
-            os.remove(self.elf())
+        for name in (self.boot(), OVERLAY):
+            path = os.path.join(self.disc_dir, name)
+            if name == OVERLAY and self.boot() not in EUROPE:
+                continue
+            expected = self.release().sha1 if name == self.boot() else EUROPE[self.boot()].overlay_sha1
+            if os.path.isfile(path) and sha1_file(path) != expected:
+                os.remove(path)
         if os.path.isdir(src):
             files = []
             for dirpath, _dirs, names in os.walk(src):
@@ -668,8 +692,6 @@ class Build:
                         for chunk in disc.image.read_extent(e.lba, e.size):
                             f.write(chunk)
                     os.replace(tmp, dest)
-                    if e.mtime is not None:
-                        os.utime(dest, (e.mtime, e.mtime))
                 done += e.size
                 pct = done * 100 // total
                 if pct != last:
@@ -772,7 +794,8 @@ class Build:
             if os.path.exists(os.path.join(self.game, other)):
                 os.remove(os.path.join(self.game, other))
         boot = self.boot()
-        shutil.copy2(self.elf(), os.path.join(self.game, boot))
+        image = os.path.join(self.cmake_build, 'region', boot) if boot in EUROPE else self.elf()
+        shutil.copy2(image, os.path.join(self.game, boot))
         name = os.path.basename(exe)
         if os.name == 'nt':
             lines = ['@echo off', 'rem Made by scripts/con_build.py: Champions of Norrath, native PC port (BozoEngine).',
@@ -1029,7 +1052,7 @@ def check_disc(path):
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Builds Champions of Norrath (USA) as a native PC game from your own disc.')
+    ap = argparse.ArgumentParser(description='Builds Champions of Norrath as a native PC game from your own disc.')
     ap.add_argument('--disc', help='the disc image (.iso, .bin, .cue) or an extracted disc folder (default: the '
                     'disc.iso an earlier build left in the game folder)')
     ap.add_argument('--out', default='con_build', help='the work folder; the game ends up in <out>/game')

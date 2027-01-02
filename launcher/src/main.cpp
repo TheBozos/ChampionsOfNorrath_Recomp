@@ -660,8 +660,17 @@ struct App
     // before the stamp existed counts as changed when the source has one.
     bool codeChanged() const { return built() && !sourceCommit.empty() && builtCommit != sourceCommit; }
 
-    std::string elf() const { return plat::str(plat::path(p.game) / L"SLUS_205.65"); }
-    bool built() const { return exists(p.gameExe) && exists(elf()); }
+    std::string elf() const
+    {
+        for (const auto *name : {L"SLUS_205.65", L"SLES_523.25", L"SLES_523.73"})
+        {
+            const auto path = plat::str(plat::path(p.game) / name);
+            if (exists(path))
+                return path;
+        }
+        return {};
+    }
+    bool built() const { return exists(p.gameExe) && !elf().empty(); }
     void saveConfig() { cfg.save(p.launcherIni); }
 
     std::vector<std::string> pythonArgs() const { return {"-I", "-X", "utf8", p.script}; }
@@ -726,10 +735,8 @@ struct App
         discErrorDetail = err.empty() ? diagnostic : err;
         rejectedNonIso = checker.exitCode() == 1 && err.find("not an ISO9660 disc image") != std::string::npos;
         if (err.find("boots") != std::string::npos)
-            discError = L("This disc image is another game, or another release. Only the USA disc (SLUS-20565) is "
-                          "supported.",
-                          "Cette image disque est un autre jeu, ou une autre version. Seul le disque américain (SLUS-20565) "
-                          "est pris en charge.");
+            discError = L("Choose a Champions of Norrath disc with ID SLUS-20565, SLES-52325 or SLES-52373.",
+                          "Choisissez un disque de Champions of Norrath identifié par SLUS-20565, SLES-52325 ou SLES-52373.");
         else if (err.find("SHA-1") != std::string::npos)
             discError = L("This copy differs from the original disc: modified or damaged. Make a fresh copy of your disc.",
                           "Cette copie diffère du disque d'origine : modifiée ou abîmée. Refaites une copie de votre disque.");
@@ -1018,10 +1025,8 @@ static void drawWelcome(App &app, float inner)
                       "fourni : le jeu est construit ici, sur votre PC, à partir de votre disque."),
                     19, ui::color::ink, 0.92f);
     gap(2);
-    ui::textWrapped(L("You need a disc image of the USA release (SLUS-20565): a .iso of the whole dual-layer DVD, "
-                      "both layers. Discs of the other regions are not supported.",
-                      "Il vous faut une image disque de la version américaine (SLUS-20565) : un .iso du DVD double "
-                      "couche entier, les deux couches. Les disques des autres régions ne sont pas pris en charge."),
+    ui::textWrapped(L("Use an ISO of both DVD layers from the US (SLUS-20565) or Europe (SLES-52325 or SLES-52373).",
+                      "Utilisez une image ISO des deux couches du DVD américain (SLUS-20565) ou européen (SLES-52325 ou SLES-52373)."),
                     19, ui::color::inkDim);
     gap(10);
     if (app.checking)
@@ -1191,7 +1196,7 @@ static void drawReady(App &app, float inner)
     {
         heading(app.cfg.buildPending ? L("Preparing was stopped", "La préparation a été interrompue")
                                      : L("Your disc is ready", "Votre disque est prêt"));
-        std::string line = std::string(L("USA disc (SLUS-20565)", "Disque américain (SLUS-20565)")) +
+        std::string line = std::string(L("Verified disc", "Disque vérifié")) +
                            "  \xC2\xB7  " + fileName(app.cfg.disc);
         ui::text(line.c_str(), 17, ui::color::good);
         gap(4);
