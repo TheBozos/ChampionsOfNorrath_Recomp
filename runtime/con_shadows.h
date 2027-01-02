@@ -7,6 +7,7 @@
 
 namespace con::shadows
 {
+    void sampleCentre(float height);
     void draw(const uint8_t *rdram, const R5900Context *ctx);
     void submit();
     size_t pending();
