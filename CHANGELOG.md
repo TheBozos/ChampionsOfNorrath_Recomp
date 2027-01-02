@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); ver
 
 ## [Unreleased]
 
+### Added
+
+- Build from the European DVDs SLES-52325 (English, French, German) and SLES-52373 (English, Spanish).
+  Each uses its own language menu, PAL display settings and quick-save slots.
+
 ## [0.1.0]
 
 You need your own USA disc image (SLUS-20565) and an OpenGL 3.3 driver. The launcher builds the game locally.

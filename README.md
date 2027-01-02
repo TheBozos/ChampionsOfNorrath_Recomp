@@ -4,7 +4,7 @@
 
 # ChampionsOfNorrath_Recomp
 
-**A native Linux and Windows port of *Champions of Norrath: Realms of EverQuest* (NTSC-U, `SLUS-20565`), made by statically recompiling the game's PlayStation 2 code to C++.**<br>
+**A native Linux and Windows port of *Champions of Norrath: Realms of EverQuest*, made by statically recompiling the game's PlayStation 2 code to C++.**<br>
 Not an emulator: the game's own MIPS R5900 code, rebuilt as a native program, drawing and playing sound natively.
 
 ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows-1b8cff)
@@ -22,15 +22,19 @@ Not an emulator: the game's own MIPS R5900 code, rebuilt as a native program, dr
 
 > [!IMPORTANT]
 > No game files are included: no ELF, IRX modules, level archives, or code generated from them.
-> You need **your own copy** of the North American release, PS2 ID **`SLUS-20565`**. The port is built against that disc's executable:
+> Use **your own disc image**, including both DVD layers. The build identifies the release from the boot executable and checks the European overlay before recompiling.
 >
-> | File | SHA-1 |
-> |---|---|
-> | `SLUS_205.65` | `89fc400cf533d3eacca4264c8c315ad30d9fd735` |
+> | Disc | Languages | Boot file | Boot SHA-1 |
+> |---|---|---|---|
+> | USA | English | `SLUS_205.65` | `89fc400cf533d3eacca4264c8c315ad30d9fd735` |
+> | Europe | English, French, German | `SLES_523.25` | `a56d64cee2094b206c9224e60a8516526945cb9a` |
+> | Europe | English, Spanish | `SLES_523.73` | `6e6ac7027cc8c477a049afa32cc0b6ba3f2d8d9f` |
 
 ## Status
 
-There is no public release yet. You can [build the game from your disc](#build-and-run) on Linux.
+[Version 0.1.0](https://github.com/TheBozos/ChampionsOfNorrath_Recomp/releases/tag/v0.1.0) supports the USA disc.
+For either European release, [build from source](#build-and-run) and pick a language at startup.
+Linux play checks reached Kelethin in English, French, German and Spanish. The full campaign run used the USA disc.
 
 **A solo character has defeated Innoruuk and reached the ending with cheats disabled.** The run used
 scripted controller input, a level 2 memory card from the opening quest and temporary checkpoints for
@@ -101,7 +105,7 @@ builds on a BozoEngine checkout instead. Fixes made for this port that are not s
 - CMake 3.21+, Ninja, Clang or GCC with C++20, Python 3
 - For the Linux window build, install GCC, pkg-config and development files for OpenGL, X11 or Wayland, and PipeWire, PulseAudio or ALSA.
 - FFmpeg development libraries for BozoEngine's movie decoder (`BOZO_FFMPEG_ROOT` names a folder of them)
-- Your own copy of `SLUS-20565` as a disc image
+- A disc image of one of the three releases above
 
 ## Build and run
 
@@ -114,7 +118,7 @@ python3 scripts/con_build.py --disc "/path/to/Champions of Norrath (USA).iso" --
 build/release/game/play_con.sh
 ```
 
-[The build script](scripts/con_build.py) checks the disc, extracts the executable and sound modules, and builds
+[The build script](scripts/con_build.py) checks the disc, extracts the executable, any required overlay and the sound modules, and builds
 the game in `build/release/game/`. It uses up to one compile job per processor thread and limits that to one
 per GiB of available memory when the system reports it. Pass `--jobs 2` to run two at a time.
 
@@ -131,8 +135,12 @@ cmake -P cmake/bozo_engine_fetch.cmake
 scripts/extract_iso.sh "/path/to/Champions of Norrath (USA).iso"
 cmake -S . -B build/bozo -G Ninja -DCON_ELF="$PWD/game/SLUS_205.65" -DBOZO_BUILD_TOOLS=OFF
 cmake --build build/bozo --target con-headless
-build/bozo/con-headless --elf game/SLUS_205.65 --iso game/disc.iso --frames 3000 --print
+build/bozo/con-headless --iso game/disc.iso --frames 3000 --print
 ```
+
+For Europe, use the extracted `SLES_523.25` or `SLES_523.73` as `CON_ELF`. Keep `BG/DATA/PSRS.BIN` beside it in its disc layout.
+CMake makes the runtime ELF in `build/bozo/region/` using the overlay and [regional addresses](recomp/regions.txt).
+The runner defaults to that image. If you pass `--elf`, use the prepared image. The automated campaign routes use USA addresses.
 
 For the window, configure with `-DCON_WINDOW=ON` and build `norrath` on Windows or `con` on Linux. It takes `--iso`, or `disc.iso` beside the ELF.
 
@@ -140,6 +148,9 @@ The run prints what the game logs and why it stopped. Without input it stays in 
 takes a frame-keyed script (`frame:BUTTON/frames`, with upper-case button names, such as `300:START/8`).
 
 ## Save states
+
+European quick saves and thumbnails use `states/SLES_523.25/` or `states/SLES_523.73/` in the user folder.
+USA slots stay in `states/`. Each build checks the disc ID when loading a state.
 
 In the window, F5 saves, F7 loads and F6 picks the slot (BozoEngine's save states). The runners take
 `--save-state file --save-state-at n` and `--load-state file [--load-state-at n]`; a state loads only into the same build.
@@ -265,8 +276,8 @@ For a shorter run, pass `--levels gnomehub islcaves_rondo elfhub hate3` to `leve
 
 | | |
 |---|---|
-| Boot ELF | `SLUS_205.65`, entry `0x100008`, with its symbol table; code also in a `.srs` segment at `0x1000000` |
-| Video mode | NTSC (`SYSTEM.CNF` `VER = 1.02`) |
+| Boot ELF | Entry `0x100008`. The USA executable includes symbols and the overlay at `0x1000000`. European builds load that overlay from `PSRS.BIN`. |
+| Video mode | NTSC (640 × 448, 60 Hz) or PAL (512 × 512, 50 Hz), presented at 4:3 by default |
 | Disc | DVD9: the second layer is a volume of its own, 103 of the 744 files (levels in `BG/DATA`) are only there |
 | IOP modules | `MODULES/*.IRX` and `BG/0MOD/*.IRX`: LIBSD, SDRDRV, SNDDRV, PADMAN, MTAPMAN, MCMAN, MCSERV, SIO2MAN, CDVDSTM, and the network and USB stacks |
 | IOP image | `BG/0MOD/IOPRP280.IMG` |
