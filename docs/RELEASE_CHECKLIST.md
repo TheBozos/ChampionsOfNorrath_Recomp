@@ -34,6 +34,12 @@ load the copied card in each packaged game. Check that the selected character ap
   Check that the arrow and its shadow stay distinct and the rows line up without stripes.
 - [ ] Unequip and re-equip a weapon. Check that the character on the pedestal changes with it, the menu
   closes to a clear gameplay view, and reopening it still shows the correct equipment.
+- [ ] In Kelethin, cycle the map with R3. Check that the paths stay connected as the camera turns, both
+  on the minimap and on the full map.
+- [ ] Walk down the steps from the portal and past the save pillar. Watch each crystal cross the top of
+  the screen. Check for strips of sky across the crystals or hut roofs and for shadows several steps below the player.
+- [ ] In Faydark, draw two fire beetles toward the rocks. Check that overlapping fire lights brighten the
+  ground without opening black patches around the rocks or at the edge of the screen.
 
 ### Online promo
 
